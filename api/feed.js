@@ -42,7 +42,6 @@ module.exports = async (req, res) => {
   }
 
   try {
-    // Chế độ đẩy rương mới (từ bot thật hoặc lệnh ruonggia)
     if (bodyObj.action === "push" && bodyObj.drop && bodyObj.drop.user) {
       const key = String(bodyObj.key || bodyObj.drop.user).replace(/[^a-zA-Z0-9_.-]/g, "_");
       const r = await fetch(`${FB_URL}/kho_ruong_9941/drops/${key}.json?auth=${FB_AUTH}`, {
@@ -54,10 +53,9 @@ module.exports = async (req, res) => {
       return res.status(200).json({ ok: true, key, saved });
     }
 
-    // Chế độ mặc định: trả danh sách phòng cho web
     const r = await fetch(`${FB_URL}/kho_ruong_9941/drops.json?auth=${FB_AUTH}`);
     const drops = (await r.json()) || {};
-    return res.status(200).json({ ok: true, serverTime: Date.now(), drops });
+    return res.status(200).json(drops);
   } catch (e) {
     return res.status(500).json({ ok: false, error: "Loi ket noi du lieu" });
   }
