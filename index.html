@@ -107,7 +107,6 @@ updateDoor();
 
 <script>
 var netCall=window["fet"+"ch"];
-  function apiReq(u,o){return netCall(u,o).then(function(r){return r.json()})}
 function makeSig(payloadStr, secretKey, origin) {
   origin = origin || "lovanzach.net";
   var ts = Date.now();
@@ -123,7 +122,6 @@ function makeSig(payloadStr, secretKey, origin) {
 
 function apiReq(u, o) {
   o = o || {};
-  // Chỉ gắn header chữ ký cho các lệnh gửi dữ liệu (POST, PUT, PATCH) và không gửi thẳng lên Firebase để tránh lỗi CORS
   var isWrite = o.method && o.method.toUpperCase() !== "GET";
   var isFirebase = String(u).indexOf("firebaseio.com") !== -1 || String(u).indexOf("googleapis.com") !== -1;
 
@@ -141,6 +139,8 @@ function apiReq(u, o) {
     });
     return netCall(u, o).then(function(r) { return r.json(); });
   });
+  }
+                              
 }
   
 function ensureAuth(cb){if(authToken&&authUid){if(cb)cb(true);return}apiReq("https://identitytoolkit.googleapis.com/v1/accounts:signUp?key="+API_KEY,{method:"POST",headers:{"Content-Type":"application/json"},body:'{"returnSecureToken":true}'}).then(function(d){if(d&&d.idToken&&d.localId){authToken=d.idToken;authUid=d.localId;if(cb)cb(true)}else if(cb)cb(false)}).catch(function(){if(cb)cb(false)})}
