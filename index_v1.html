@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:sans-serif}
+body{background:#0d1321;color:#f1f5f9;padding:10px;display:flex;justify-content:center}
+.app{width:100%;max-width:480px;background:#161f33;border:1px solid #26334d;border-radius:14px;padding:12px}
+#noticeBox{display:none;background:#292116;border-left:4px solid #f59e0b;padding:8px;border-radius:8px;margin-bottom:8px;font-size:12px;color:#fef3c7;white-space:pre-line}
+#doorBox{background:#0f172a;border:1px solid #26334d;padding:8px;border-radius:8px;margin-bottom:8px;font-size:12px;text-align:center;font-weight:700;color:#38bdf8}
+#doorBox.closed{background:rgba(239,68,68,.12);border-color:rgba(239,68,68,.45);color:#f87171}
+.vip-panel{background:#0f172a;border:1px solid #26334d;border-radius:10px;padding:9px;margin-bottom:8px}
+.top-status{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:7px}
+.badge-tier{display:inline-block;padding:3px 8px;border-radius:6px;font-size:11px;font-weight:800}
+.tier-free{background:#1e293b;color:#94a3b8;border:1px solid #334155}
+.tier-vip1{background:rgba(245,158,11,.18);color:#fbbf24;border:1px solid rgba(245,158,11,.5)}
+.tier-vip2{background:rgba(236,72,153,.2);color:#f472b6;border:1px solid rgba(236,72,153,.55)}
+.key-row{display:flex;gap:6px;align-items:center}
+.key-row input{flex:1;padding:8px;border-radius:8px;border:1px solid #334155;background:#161f33;color:#fff;font-size:13px;min-width:0}
+.btn{padding:8px 11px;border:none;border-radius:8px;background:#2563eb;color:#fff;font-weight:700;font-size:12px;cursor:pointer;white-space:nowrap}
+.btn:disabled{opacity:.5}
+.btn-out{background:#dc2626}
+.free-link{font-size:11.5px;color:#34d399;text-decoration:underline;font-weight:700}
+#err{color:#f87171;font-size:12px;margin-top:5px;font-weight:600}
+.sec{font-size:10.5px;color:#94a3b8;font-weight:700;margin:6px 0 4px}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-bottom:6px}
+.tabs4{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:6px}
+.tab{padding:8px 3px;background:#0f172a;border:1px solid #334155;color:#94a3b8;font-size:11px;font-weight:700;border-radius:8px;cursor:pointer;text-align:center}
+.tab.active{background:#2563eb;border-color:#3b82f6;color:#fff}
+.tab.locked{color:#64748b;border-color:#1e293b;background:#0b111e}
+.vip-bar{display:flex;align-items:center;gap:6px;background:#0f172a;border:1px solid #26334d;padding:6px 8px;border-radius:9px;margin-bottom:9px}
+.vip-bar label{font-size:11.5px;color:#fbbf24;font-weight:700;white-space:nowrap}
+.vip-bar input{flex:1;padding:5px 8px;font-size:12.5px;border-radius:6px;border:1px solid #334155;background:#161f33;color:#fff;height:28px;min-width:0}
+.vip-bar button{padding:5px 9px;font-size:11px;background:#334155;border:none;border-radius:6px;color:#fff;font-weight:700}
+.card{background:#101726;border:1px solid #23304a;border-radius:11px;padding:9px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.time-box{width:64px;min-height:54px;border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:5px 3px;flex-shrink:0;border:1px solid #334155;background:#0f172a}
+.time-box.hot{background:rgba(239,68,68,.14);border-color:rgba(239,68,68,.55);color:#f87171}
+.time-box.warm{background:rgba(245,158,11,.14);border-color:rgba(245,158,11,.5);color:#fbbf24}
+.time-box.cool{background:rgba(56,189,248,.1);border-color:rgba(56,189,248,.35);color:#38bdf8}
+.time-box.treo{background:rgba(168,85,247,.14);border-color:rgba(168,85,247,.45);color:#c084fc}
+.time-box.locked{background:#0b111e;border-color:#1e293b;color:#64748b}
+.t-val{font-size:14.5px;font-weight:800}.t-sub{font-size:8.5px;font-weight:800;margin-top:2px}
+.card-left{flex:1;min-width:0}
+.tag{display:inline-block;padding:2px 5px;border-radius:5px;font-size:10px;font-weight:800;margin-right:4px}
+.tag-ruong{background:rgba(245,158,11,.18);color:#fbbf24;border:1px solid rgba(245,158,11,.45)}
+.tag-tui{background:rgba(236,72,153,.18);color:#f472b6;border:1px solid rgba(236,72,153,.45)}
+.tag-xanh{background:rgba(16,185,129,.18);color:#34d399;border:1px solid rgba(16,185,129,.5)}
+.tag-2016{background:rgba(56,189,248,.18);color:#38bdf8;border:1px solid rgba(56,189,248,.45)}
+.tag-sk{background:rgba(239,68,68,.2);color:#f87171;border:1px solid rgba(239,68,68,.5)}
+.tag-treo{background:rgba(168,85,247,.18);color:#c084fc;border:1px solid rgba(168,85,247,.45)}
+.tag-ratio{background:#1e293b;color:#cbd5e1;border:1px solid #334155}
+.action-col{display:flex;flex-direction:column;gap:5px;flex-shrink:0;min-width:70px}
+.join{display:block;text-align:center;background:#16a34a;color:#fff;text-decoration:none;padding:6px 8px;border-radius:7px;font-weight:700;font-size:12px}
+.btn-clock{background:#1e293b;border:1px solid #334155;color:#38bdf8;padding:4px 6px;border-radius:6px;font-size:10.5px;font-weight:700}
+.btn-clock.locked{color:#64748b;border-color:#1e293b}
+</style>
+</head>
+<body>
+<div class="app">
+  <div id="noticeBox"><b>📢 THÔNG BÁO:</b> <span id="noticeTxt"></span></div>
+  <div id="doorBox">⏳ Đang khởi động...</div>
+  <div class="vip-panel">
+    <div class="top-status">
+      <div><span id="tierBadge" class="badge-tier tier-free">🆓 GÓI FREE (Ratio 1)</span><div id="keyMeta" style="font-size:11px;color:#94a3b8;margin-top:2px">Chỉ mở Ratio 1 • Khóa các tab khác</div></div>
+      <a href="https://link4m.org/QqnXA" target="_blank" class="free-link">Lấy Key VIP</a>
+    </div>
+    <div id="loginBox" class="key-row"><input id="kInp" placeholder="Nhập Key VIP 1 / VIP 2..."><button id="kBtn" type="button" class="btn" onclick="doLogin()">KÍCH HOẠT</button></div>
+    <div id="loggedBox" class="key-row" style="display:none;justify-content:space-between"><span style="font-size:12px;color:#4ade80;font-weight:700">🔑 <span id="kShow">---</span> • ⏳ <span id="kTime">--:--</span></span><button id="outBtn" type="button" class="btn btn-out" onclick="doUnbind()">Gỡ Key (-5p)</button></div>
+    <div id="err"></div>
+  </div>
+  <div class="sec">⚡ TỶ LỆ RATIO</div>
+  <div class="tabs">
+    <button type="button" class="tab active" id="rt1" onclick="setRt(1)">Ratio 1 (<span id="cRt1">0</span>)</button>
+    <button type="button" class="tab locked" id="rt2" onclick="setRt(2)"><span id="icRt2">🔒 </span>Ratio 2 (<span id="cRt2">0</span>)</button>
+    <button type="button" class="tab locked" id="rt4" onclick="setRt(4)"><span id="icRt4">🔒 </span>Ratio 4 (<span id="cRt4">0</span>)</button>
+  </div>
+  <div class="sec">🎁 LOẠI RƯƠNG & TÚI</div>
+  <div class="tabs4">
+    <button type="button" class="tab locked" id="tabAll" onclick="setCt('all')"><span id="icAll">🔒 </span>Tất cả (<span id="cAll">0</span>)</button>
+    <button type="button" class="tab locked" id="tabRuong" onclick="setCt('ruong')"><span id="icRuong">🔒 </span>Thường (<span id="cRuong">0</span>)</button>
+    <button type="button" class="tab locked" id="tabTui" onclick="setCt('tui')"><span id="icTui">🔒 </span>Túi (<span id="cTui">0</span>)</button>
+    <button type="button" class="tab locked" id="tab2016" onclick="setCt('2016')"><span id="ic2016">🔒 </span>20/16 (<span id="c2016">0</span>)</button>
+  </div>
+  <div class="tabs">
+    <button type="button" class="tab locked" id="tabXanh" onclick="setCt('xanh')"><span id="icXanh">🔒</span> Xanh 120/80 (<span id="cXanh">0</span>)</button>
+    <button type="button" class="tab locked" id="tabSk" onclick="setCt('sk')"><span id="icSk">🔒</span> Sự kiện (<span id="cSk">0</span>)</button>
+    <button type="button" class="tab locked" id="tabTreo" onclick="setCt('treo')"><span id="icTreo">🔒</span> Treo (<span id="cTreo">0</span>)</button>
+  </div>
+  <div class="vip-bar"><label>💰 Xu min:</label><input id="minCoinInp" type="number" min="0" disabled placeholder="🔒 VIP 1 / VIP 2" oninput="onCoin(this.value)"><button type="button" id="clearCoinBtn" disabled onclick="clrCoin()">Xóa</button></div>
+  <div id="list">Đang tải danh sách phòng...</div>
+</div>
+
+<script>
+var API_KEY="AIzaSyDahqPoexcPdRAqZoNrfDnMpsM37GdZbz0",DB="https://lovanzach-default-rtdb.firebaseio.com",TURL="https://sites.google.com/view/lovanzach-keyfree";
+var authToken="",authUid="",userKey=null,drops={},selRatio=1,selCat="all",minCoins=0,clientIp="UNK",sec={f:0,s:0,u:0,b:false},cfmOut=false,lastHtml="",webClosed=false,oH=7,oM=0,cH=21,cM=0,closeAt=0;
+function el(id){return document.getElementById(id)}
+function getLv(){return userKey?userKey.level:0}
+function fb(p){return DB+p+(p.indexOf("?")!==-1?"&":"?")+"auth="+authToken}
+function pad2(n){return n>9?String(n):"0"+n}
+function setRt(r){if((r===2||r===4)&&getLv()===0){alert("🔒 Ratio "+r+" chỉ dành cho VIP 1 / VIP 2! Gói FREE chỉ được dùng Ratio 1.");return}selRatio=r;el("rt1").className="tab"+(r===1?" active":"");el("rt2").className="tab"+(getLv()===0?" locked":"")+(r===2?" active":"");el("rt4").className="tab"+(getLv()===0?" locked":"")+(r===4?" active":"");lastHtml="";if(typeof renderList==="function")renderList()}
+function setCt(c){var lv=getLv();if(lv===0){alert("🔒 Gói FREE chỉ mở Ratio 1, các tab khác đã bị khóa! Nâng VIP 1 / VIP 2 để mở.");return}if(c==="sk"&&lv!==2){alert("👑 Rương Sự Kiện chỉ dành cho VIP 2!");return}selCat=c;el("tabAll").className="tab"+(c==="all"?" active":"");el("tabRuong").className="tab"+(c==="ruong"?" active":"");el("tabTui").className="tab"+(c==="tui"?" active":"");el("tab2016").className="tab"+(c==="2016"?" active":"");el("tabXanh").className="tab"+(c==="xanh"?" active":"");el("tabSk").className="tab"+(lv!==2?" locked":"")+(c==="sk"?" active":"");el("tabTreo").className="tab"+(c==="treo"?" active":"");lastHtml="";if(typeof renderList==="function")renderList()}
+function onCoin(v){if(getLv()>=1){minCoins=Math.max(0,Number(v)||0);lastHtml="";if(typeof renderList==="function")renderList()}}
+function clrCoin(){if(getLv()>=1){minCoins=0;el("minCoinInp").value="";lastHtml="";if(typeof renderList==="function")renderList()}}function updateDoor(){var b=el("doorBox");if(!b)return;var now=new Date(),ms=now.getTime();if(closeAt>0){if(ms>=closeAt){webClosed=true;b.className="closed";b.innerHTML="⛔ WEB ĐANG ĐÓNG CỬA"}else{webClosed=false;b.className="";var d=Math.floor((closeAt-ms)/1000);b.innerHTML="⏳ Đóng cửa sau: "+Math.floor(d/3600)+"g "+Math.floor((d%3600)/60)+"p "+(d%60)+"s"}return}if(webClosed){b.className="closed";b.innerHTML="⛔ WEB ĐANG ĐÓNG CỬA";return}var tO=new Date(now);tO.setHours(oH,oM,0,0);var tC=new Date(now);tC.setHours(cH,cM,0,0);if(tC.getTime()<=tO.getTime())tC.setDate(tC.getDate()+1);if(tO.getTime()>ms||ms>=tC.getTime()){webClosed=true;b.className="closed";b.innerHTML="⛔ WEB ĐANG ĐÓNG CỬA (Mở "+oH+"h"+(oM?pad2(oM):"")+")"}else{webClosed=false;b.className="";var df=Math.max(0,Math.floor((tC.getTime()-ms)/1000));b.innerHTML="⏳ Đóng cửa sau: "+Math.floor(df/3600)+"g "+Math.floor((df%3600)/60)+"p "+(df%60)+"s"}}
+updateDoor();
+</script>
+
+<script>
+var netCall=window["fet"+"ch"];
+function makeSig(p,k,o){o=o||"lovanzach.net";var ts=Date.now(),a=new Uint8Array(12);crypto.getRandomValues(a);var n=Array.from(a,b=>b.toString(16).padStart(2,"0")).join(""),r=o+"|"+ts+"|"+n+"|"+(p||"{}")+"|"+k;return crypto.subtle.digest("SHA-256",new TextEncoder().encode(r)).then(buf=>({origin:o,ts:ts,nonce:n,sig:Array.from(new Uint8Array(buf),b=>b.toString(16).padStart(2,"0")).join("")}))}
+function apiReq(u,o){o=o||{};var w=o.method&&o.method.toUpperCase()!=="GET",fb=String(u).indexOf("firebaseio.com")!==-1||String(u).indexOf("googleapis.com")!==-1;if(!w||fb)return netCall(u,o).then(r=>r.json());var b=typeof o.body==="string"?o.body:"{}";return makeSig(b,"khoa_bi_mat_lovanzach_net").then(s=>{o.headers=Object.assign({},o.headers||{},{"X-Origin":s.origin,"X-Timestamp":String(s.ts),"X-Nonce":s.nonce,"X-Signature":s.sig});return netCall(u,o).then(r=>r.json())})}
+function ensureAuth(cb){if(authToken&&authUid){if(cb)cb(true);return}apiReq("https://identitytoolkit.googleapis.com/v1/accounts:signUp?key="+API_KEY,{method:"POST",headers:{"Content-Type":"application/json"},body:'{"returnSecureToken":true}'}).then(function(d){if(d&&d.idToken&&d.localId){authToken=d.idToken;authUid=d.localId;if(cb)cb(true)}else if(cb)cb(false)}).catch(function(){if(cb)cb(false)})}
+function saveSec(){apiReq(fb("/bans/"+clientIp+".json"),{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(sec)}).catch(function(){})}
+function checkLock(){var btn=el("kBtn"),inp=el("kInp"),err=el("err");if(sec.b){btn.disabled=inp.disabled=true;err.innerHTML="⛔ Thiết bị đã bị KHÓA VĨNH VIỄN!";return true}var now=Date.now();if(sec.u>now){btn.disabled=inp.disabled=true;var s=Math.ceil((sec.u-now)/1000);err.innerHTML="⏳ Khóa nhập key còn: "+Math.floor(s/60)+"p "+(s%60)+"s";return true}if(sec.u>0){sec.u=0;saveSec();btn.disabled=inp.disabled=false;err.innerHTML=""}return false}
+function addFail(){sec.f++;if(sec.f>=5){sec.s++;sec.f=0;sec.u=sec.s===1?Date.now()+900000:(sec.s===2?Date.now()+3600000:0);if(sec.s>=3)sec.b=true;saveSec();checkLock()}else{saveSec();el("err").innerHTML="❌ Key sai hoặc hết hạn! Còn "+(5-sec.f)+" lần."}}
+function syncUI(){var lv=getLv(),bg=el("tierBadge"),mt=el("keyMeta");if(lv===2){bg.className="badge-tier tier-vip2";bg.innerHTML="👑 VIP 2 (FULL)";mt.innerHTML="Mở Ratio 1,2,4 & đầy đủ các tab"}else if(lv===1){bg.className="badge-tier tier-vip1";bg.innerHTML="⭐ VIP 1 (Ratio 1,2,4)";mt.innerHTML="Mở Ratio 1,2,4 & các tab (Khóa Sự Kiện)"}else{bg.className="badge-tier tier-free";bg.innerHTML="🆓 GÓI FREE (Ratio 1)";mt.innerHTML="Chỉ mở Ratio 1 • Khóa các tab khác"}el("icRt2").innerHTML=lv>=1?"":"🔒 ";el("icRt4").innerHTML=lv>=1?"":"🔒 ";el("icAll").innerHTML=lv>=1?"":"🔒 ";el("icRuong").innerHTML=lv>=1?"🎁 ":"🔒 ";el("icTui").innerHTML=lv>=1?"🎒 ":"🔒 ";el("ic2016").innerHTML=lv>=1?"📦 ":"🔒 ";el("icXanh").innerHTML=lv>=1?"🟢":"🔒";el("icTreo").innerHTML=lv>=1?"⏳":"🔒";el("icSk").innerHTML=lv===2?"🔥":"🔒";el("tabAll").className="tab"+(lv===0?" locked":(selCat==="all"?" active":""));el("tabRuong").className="tab"+(lv===0?" locked":(selCat==="ruong"?" active":""));el("tabTui").className="tab"+(lv===0?" locked":(selCat==="tui"?" active":""));el("tab2016").className="tab"+(lv===0?" locked":(selCat==="2016"?" active":""));el("tabXanh").className="tab"+(lv===0?" locked":(selCat==="xanh"?" active":""));el("tabSk").className="tab"+(lv!==2?" locked":(selCat==="sk"?" active":""));el("tabTreo").className="tab"+(lv===0?" locked":(selCat==="treo"?" active":""));el("minCoinInp").disabled=el("clearCoinBtn").disabled=(lv===0);el("minCoinInp").placeholder=lv>=1?"VD: 50":"🔒 VIP 1 / VIP 2";setRt(lv===0&&selRatio!==1?1:selRatio);if(lv===0)selCat="all";else if(lv!==2&&selCat==="sk")setCt("all")}
+function doLogin(){if(checkLock())return;updateDoor();var err=el("err"),k=(el("kInp").value||"").trim().toUpperCase();if(!k){err.innerHTML="⚠️ Nhập Key trước đã!";return}err.innerHTML="🔍 Đang kiểm tra Key...";ensureAuth(function(ok){if(!ok){err.innerHTML="⚠️ Lỗi Auth!";return}apiReq(fb("/keys/"+encodeURIComponent(k)+".json")).then(function(info){if(!info||info.error||info.active===false){addFail();return}var now=Date.now(),max=Number(info.max||1),exp=Number(info.expiresAt||0),dur=Number(info.duration||0);if(exp===0&&dur>0){exp=now+dur;dur=0}else if(exp===0&&dur===0)exp=Infinity;if(exp!==Infinity&&now>=exp){addFail();return}if(webClosed&&!info.bypass){err.innerHTML="⛔ Web đang đóng cửa!";return}var devs=Array.isArray(info.devices)?info.devices:(info.devices?Object.values(info.devices):[]);if(devs.indexOf(clientIp)===-1){if(devs.length>=max){err.innerHTML="🚫 Quá giới hạn "+max+" máy!";return}devs.push(clientIp)}var dbExp=exp===Infinity?0:exp;apiReq(fb("/keys/"+encodeURIComponent(k)+".json"),{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({expiresAt:dbExp,duration:0,frozen:false,devices:devs})}).catch(function(){});apiReq(fb("/active_sessions/"+authUid+".json"),{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:k,expiresAt:exp===Infinity?now+86400000:dbExp})}).catch(function(){});if(sec.f>0){sec.f=0;saveSec()}var raw=String(info.type||info.tier||"").toLowerCase(),level=(Number(info.vipLevel||info.level||0)>=2||raw==="vip2"||info.vip2===true)?2:1;userKey={code:k,level:level,exp:exp};el("loginBox").style.display="none";el("loggedBox").style.display="flex";el("kShow").innerHTML=k+" (VIP "+level+")";err.innerHTML="";syncUI();loadDrops()}).catch(function(){err.innerHTML="⚠️ Lỗi mạng, bấm lại!"})})}
+function doUnbind(){
+  if(!userKey)return;
+  var b=el("outBtn");
+  if(!cfmOut){
+    cfmOut=true;
+    b.innerHTML="Chắc chắn? (-5p)";
+    b.style.background="#eab308";
+    b.style.color="#000";
+    setTimeout(function(){
+      if(cfmOut){
+        cfmOut=false;
+        b.innerHTML="Gỡ Key (-5p)";
+        b.style.background="#dc2626";
+        b.style.color="#fff";
+      }
+    },4000);
+    return;
+  }
+  cfmOut=false;
+  b.disabled=true;
+  b.innerHTML="⏳ Đang gỡ...";
+  var k=userKey.code,fallbackExp=userKey.exp;
+  ensureAuth(function(ok){
+    apiReq(fb("/keys/"+encodeURIComponent(k)+".json")).then(function(info){
+      var now=Date.now();
+      var p={expiresAt:0,frozen:true};
+      if(info&&!info.error){
+        var devs=(Array.isArray(info.devices)?info.devices:Object.values(info.devices||{})).filter(function(i){return i!==clientIp});
+        var exp=Number(info.expiresAt||0),dur=Number(info.duration||0);
+        var rem=exp>now?(exp-now):(dur>0?dur:(fallbackExp>now?(fallbackExp-now):0));
+        var after5p=Math.max(0,rem-300000);
+        p.devices=devs;
+        p.duration=after5p;
+        if(after5p<=0)p.active=false;
+      }else if(fallbackExp>now){
+        var after5pFb=Math.max(0,fallbackExp-now-300000);
+        p.duration=after5pFb;
+        if(after5pFb<=0)p.active=false;
+      }
+      var t1=apiReq(fb("/keys/"+encodeURIComponent(k)+".json"),{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(p)}).catch(function(){});
+      var t2=authUid?apiReq(fb("/active_sessions/"+authUid+".json"),{method:"DELETE"}).catch(function(){}):Promise.resolve();
+      return Promise.all([t1,t2]);
+    }).catch(function(){}).then(function(){
+      userKey=null;
+      minCoins=0;
+      try{localStorage.removeItem("lvz_key");localStorage.removeItem("savedKey")}catch(e){}
+      b.disabled=false;
+      b.innerHTML="Gỡ Key (-5p)";
+      b.style.background="#dc2626";
+      b.style.color="#fff";
+      el("loggedBox").style.display="none";
+      el("loginBox").style.display="flex";
+      el("err").innerHTML="ℹ️ Đã gỡ key về FREE (-5p & đóng băng)!";
+      syncUI();
+    });
+  });
+}
+function checkNotice(){["/kho_ruong_9941/thongbao.json","/thongbao.json"].forEach(function(p){apiReq(DB+p+"?t="+Date.now()).then(function(d){if(!d||d.error)return;if(typeof d==="object")closeAt=Number(d.closeAt)>0?Number(d.closeAt):0;if(typeof d==="object"&&d.show===false){el("noticeBox").style.display="none";webClosed=false;updateDoor();return}var t=typeof d==="string"?d:(d.noidung||d.text||d.content||d.message||"");if(t){el("noticeTxt").innerText=t;el("noticeBox").style.display="block";var s=String(t).toLowerCase();if(s.indexOf("wed đóng")!==-1||s.indexOf("web đóng")!==-1||s.indexOf("dong cua")!==-1||s.indexOf("đóng cửa")!==-1||s.trim()==="đóng"){webClosed=true;closeAt=0}else if(s.indexOf("wed mở")!==-1||s.indexOf("web mở")!==-1||s.trim()==="mở")webClosed=false;updateDoor()}}).catch(function(){})});updateDoor()}
+function loadDrops(){ensureAuth(function(ok){if(!ok)return;apiReq("/API/FEED/V1",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({t:Date.now()})}).then(function(d){if(!d||!d.error){drops=d||{};renderList()}}).catch(function(){})})}
+function openClock(u){if(getLv()===0){alert("🔒 Chỉ dành cho VIP 1 / VIP 2!");return}var c=String(u||"").replace(/^@/,"").toLowerCase(),s=userKey?encodeURIComponent(userKey.code):"FREE";apiReq(fb("/kho_ruong_9941/picked/"+s+".json"),{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({user:c,ts:Date.now()})}).catch(function(){});window.open(TURL+"?k="+s,"_blank")}
+</script>
+<script>
+function renderList(){
+  var now=Date.now(),lv=getLv(),req=lv>=1?minCoins:0,c1=0,c2=0,c4=0,ca=0,cr=0,ct=0,c20=0,cx=0,cs=0,ch=0,arr=[],seen={},vals=Object.values(drops||{});
+  for(var i=0;i!==vals.length;i++){
+    var x=vals[i];if(!x||!x.user)continue;
+    var u=String(x.user).replace(/^@/,"").trim().toLowerCase();if(!u||seen[u])continue;
+    var lb=String(x.label||x.title||x.text||x.desc||"").toLowerCase();
+    var crw=String(x.category||x.kind||x.type||"").toLowerCase();
+    var st=String(x.status||lb).toLowerCase();
+    var exp=Number(x.unpackAtMs||0);
+    var rawTxt=lb+" "+crw+" "+String(x.raw||x.info||x.detail||"").toLowerCase();
+    var cn=Number(x.coins||x.coin||x.xu||0);
+    var rc=Number(x.recipients||x.maxUsers||x.users||x.people||x.slots||x.count||x.num||0);
+    if(!rc){
+      var mSlash=rawTxt.match(/(\d+)\s*\/\s*(\d+)/);
+      if(mSlash){if(!cn)cn=Number(mSlash[1]);rc=Number(mSlash[2])}
+    }
+    var rt=1;
+    if(cn>0&&rc>0){
+      var calc=Math.round(cn/rc);
+      rt=calc>=4?4:(calc>=2?2:1);
+    }else{
+      rt=Number(x.ratio||0);
+      if(rt!==1&&rt!==2&&rt!==4)rt=(rawTxt.indexOf("ratio 4")!==-1||rawTxt.indexOf("x4")!==-1)?4:((rawTxt.indexOf("ratio 2")!==-1||rawTxt.indexOf("x2")!==-1)?2:1);
+    }
+    var isTr=(exp>0&&now>=exp&&30000>(now-exp))||x.hanging||x.treo||st.indexOf("treo")!==-1;
+    if(!isTr&&now>=exp)continue;
+    var cat=isTr?"treo":((crw==="sk"||crw==="event"||rawTxt.indexOf("sự kiện")!==-1||rawTxt.indexOf("su kien")!==-1)?"sk":((crw==="xanh"||rawTxt.indexOf("120/80")!==-1||rawTxt.indexOf("xanh")!==-1||(cn===120&&(rc===80||rc===0)))?"xanh":((crw==="2016"||rawTxt.indexOf("20/16")!==-1||(cn===20&&(rc===16||rc===0)))?"2016":((crw==="tui"||crw==="túi"||rawTxt.indexOf("túi")!==-1||rawTxt.indexOf("tui")!==-1)?"tui":"ruong"))));
+    if(req>0&&req>cn)continue;
+    seen[u]=1;if(rt===1)c1++;else if(rt===2)c2++;else if(rt===4)c4++;
+    if(rt!==selRatio)continue;
+    ca++;if(cat==="ruong")cr++;else if(cat==="tui")ct++;else if(cat==="2016")c20++;else if(cat==="xanh")cx++;else if(cat==="sk")cs++;else if(cat==="treo")ch++;
+    if(selCat!=="all"&&cat!==selCat)continue;
+    arr.push({u:u,lb:x.label||"",cat:cat,rt:rt,cn:cn,rc:rc,exp:exp,isTr:isTr,url:x.url||x.link||("https://www.tiktok.com/@"+u+"/live")});
+  }
+  el("cRt1").innerHTML=c1;el("cRt2").innerHTML=c2;el("cRt4").innerHTML=c4;
+  el("cAll").innerHTML=ca;el("cRuong").innerHTML=cr;el("cTui").innerHTML=ct;el("c2016").innerHTML=c20;el("cXanh").innerHTML=cx;el("cSk").innerHTML=cs;el("cTreo").innerHTML=ch;
+  arr.sort(function(a,b){if(a.isTr!==b.isTr)return a.isTr?1:-1;return a.exp-b.exp});
+  if(!arr.length){
+    var hEmpty='<div style="text-align:center;color:#64748b;font-size:12.5px;padding:18px">Chưa có phòng nào ở Ratio '+selRatio+'...</div>';
+    if(lastHtml!==hEmpty){lastHtml=hEmpty;el("list").innerHTML=hEmpty}
+    return;
+  }
+  var html=arr.map(function(o){
+    var left=Math.max(0,Math.floor((o.exp-now)/1000));
+    var cls=o.isTr?"treo":(left<=30?"hot":(left<=90?"warm":"cool"));
+    var tVal=o.isTr?"TREO":(pad2(Math.floor(left/60))+":"+pad2(left%60));
+    var tSub=o.isTr?"ĐANG MỞ":(left<=30?"SẮP MỞ":"CHỜ MỞ");
+    var cTag=o.cat==="sk"?'<span class="tag tag-sk">🔥 SỰ KIỆN</span>':(o.cat==="xanh"?'<span class="tag tag-xanh">🟢 120/80</span>':(o.cat==="2016"?'<span class="tag tag-2016">📦 20/16</span>':(o.cat==="tui"?'<span class="tag tag-tui">🎒 TÚI</span>':(o.cat==="treo"?'<span class="tag tag-treo">⏳ TREO</span>':'<span class="tag tag-ruong">🎁 RƯƠNG</span>'))));
+    var rTag='<span class="tag tag-ratio">x'+o.rt+'</span>';
+    var infoTxt=(o.cn>0||o.rc>0)?("💰 "+o.cn+" xu • 👥 "+o.rc+" người"):(o.lb||"Phòng Live");
+    return '<div class="card"><div class="time-box '+cls+'"><div class="t-val">'+tVal+'</div><div class="t-sub">'+tSub+'</div></div><div class="card-left"><div style="margin-bottom:4px">'+cTag+rTag+'</div><div style="font-weight:800;font-size:13px;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">@'+o.u+'</div><div style="font-size:11.5px;color:#94a3b8;margin-top:2px">'+infoTxt+'</div></div><div class="action-col"><a class="join" href="'+o.url+'" target="_blank">Vào Live</a><button type="button" class="btn-clock'+(lv===0?" locked":"")+'" onclick="openClock(\''+o.u+'\')">⏰ Hẹn giờ</button></div></div>';
+  }).join("");
+  if(lastHtml!==html){lastHtml=html;el("list").innerHTML=html}
+}
+
+setInterval(function(){
+  updateDoor();
+  if(userKey&&el("kTime")){
+    if(userKey.exp===Infinity){
+      el("kTime").innerHTML="Vĩnh viễn";
+    }else{
+      var rem=Math.max(0,Math.floor((userKey.exp-Date.now())/1000));
+      if(rem<=0){
+        userKey=null;minCoins=0;
+        el("loggedBox").style.display="none";
+        el("loginBox").style.display="flex";
+        el("err").innerHTML="⌛ Key đã hết hạn sử dụng!";
+        syncUI();
+      }else{
+        var h=Math.floor(rem/3600),m=Math.floor((rem%3600)/60),s=rem%60;
+        el("kTime").innerHTML=(h>0?h+"g ":"")+pad2(m)+":"+pad2(s);
+      }
+    }
+  }
+  renderList();
+},1000);
+
+setInterval(function(){if(!webClosed)loadDrops()},5000);
+setInterval(checkNotice,15000);
+checkNotice();
+loadDrops();
+</script>
+</body>
+</html>
