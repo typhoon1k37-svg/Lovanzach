@@ -12,8 +12,8 @@ function verifySig(req, rawBody) {
   const sig = String(req.headers["x-signature"] || "");
 
   if (!ts || !nonce || !sig) return false;
-  if (Math.abs(Date.now() - ts) > 60000) return false; // Hết hạn sau 60s
-  if (usedNonces.has(nonce)) return false; // Chặn dùng lại nonce cũ
+  if (Math.abs(Date.now() - ts) > 60000) return false;
+  if (usedNonces.has(nonce)) return false;
 
   const raw = `${origin}|${ts}|${nonce}|${rawBody}|${SECRET_KEY}`;
   const expected = crypto.createHash("sha256").update(raw).digest("hex");
@@ -42,6 +42,19 @@ module.exports = async (req, res) => {
   }
 
   try {
+    // Chế độ đẩy rương mới (từ bot thật hoặc lệnh ruonggia)
+    if (bodyObj.action === "push" && bodyObj.drop && bodyObj.drop.user) {
+      const key = String(bodyObj.key || bodyObj.drop.user).replace(/[^a-zA-Z0-9_.-]/g, "_");
+      const r = await fetch(`${FB_URL}/kho_ruong_9941/drops/${key}.json?auth=${FB_AUTH}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(bodyObj.drop)
+      });
+      const saved = await r.json();
+      return res.status(200).json({ ok: true, key, saved });
+    }
+
+    // Chế độ mặc định: trả danh sách phòng cho web
     const r = await fetch(`${FB_URL}/kho_ruong_9941/drops.json?auth=${FB_AUTH}`);
     const drops = (await r.json()) || {};
     return res.status(200).json({ ok: true, serverTime: Date.now(), drops });
@@ -49,4 +62,3 @@ module.exports = async (req, res) => {
     return res.status(500).json({ ok: false, error: "Loi ket noi du lieu" });
   }
 };
-
