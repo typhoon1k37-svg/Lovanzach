@@ -107,6 +107,7 @@ updateDoor();
 
 <script>
 var netCall=window["fet"+"ch"];
+  function apiReq(u,o){return netCall(u,o).then(function(r){return r.json()})}
 function makeSig(payloadStr, secretKey, origin) {
   origin = origin || "lovanzach.net";
   var ts = Date.now();
