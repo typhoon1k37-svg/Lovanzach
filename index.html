@@ -107,7 +107,41 @@ updateDoor();
 
 <script>
 var netCall=window["fet"+"ch"];
-function apiReq(u,o){return netCall(u,o).then(function(r){return r.json()})}
+function makeSig(payloadStr, secretKey, origin) {
+  origin = origin || "lovanzach.net";
+  var ts = Date.now();
+  var arr = new Uint8Array(12);
+  crypto.getRandomValues(arr);
+  var nonce = Array.from(arr, function(b) { return b.toString(16).padStart(2, "0"); }).join("");
+  var raw = origin + "|" + ts + "|" + nonce + "|" + (payloadStr || "{}") + "|" + secretKey;
+  return crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw)).then(function(buf) {
+    var sig = Array.from(new Uint8Array(buf), function(b) { return b.toString(16).padStart(2, "0"); }).join("");
+    return { origin: origin, ts: ts, nonce: nonce, sig: sig };
+  });
+}
+
+function apiReq(u, o) {
+  o = o || {};
+  // Chỉ gắn header chữ ký cho các lệnh gửi dữ liệu (POST, PUT, PATCH) và không gửi thẳng lên Firebase để tránh lỗi CORS
+  var isWrite = o.method && o.method.toUpperCase() !== "GET";
+  var isFirebase = String(u).indexOf("firebaseio.com") !== -1 || String(u).indexOf("googleapis.com") !== -1;
+
+  if (!isWrite || isFirebase) {
+    return netCall(u, o).then(function(r) { return r.json(); });
+  }
+
+  var bodyStr = typeof o.body === "string" ? o.body : "{}";
+  return makeSig(bodyStr, "khoa_bi_mat_lovanzach_net").then(function(s) {
+    o.headers = Object.assign({}, o.headers || {}, {
+      "X-Origin": s.origin,
+      "X-Timestamp": String(s.ts),
+      "X-Nonce": s.nonce,
+      "X-Signature": s.sig
+    });
+    return netCall(u, o).then(function(r) { return r.json(); });
+  });
+}
+  
 function ensureAuth(cb){if(authToken&&authUid){if(cb)cb(true);return}apiReq("https://identitytoolkit.googleapis.com/v1/accounts:signUp?key="+API_KEY,{method:"POST",headers:{"Content-Type":"application/json"},body:'{"returnSecureToken":true}'}).then(function(d){if(d&&d.idToken&&d.localId){authToken=d.idToken;authUid=d.localId;if(cb)cb(true)}else if(cb)cb(false)}).catch(function(){if(cb)cb(false)})}
 function saveSec(){apiReq(fb("/bans/"+clientIp+".json"),{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(sec)}).catch(function(){})}
 function checkLock(){var btn=el("kBtn"),inp=el("kInp"),err=el("err");if(sec.b){btn.disabled=inp.disabled=true;err.innerHTML="⛔ Thiết bị đã bị KHÓA VĨNH VIỄN!";return true}var now=Date.now();if(sec.u>now){btn.disabled=inp.disabled=true;var s=Math.ceil((sec.u-now)/1000);err.innerHTML="⏳ Khóa nhập key còn: "+Math.floor(s/60)+"p "+(s%60)+"s";return true}if(sec.u>0){sec.u=0;saveSec();btn.disabled=inp.disabled=false;err.innerHTML=""}return false}
