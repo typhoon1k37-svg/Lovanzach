@@ -1,0 +1,6 @@
+{
+  "rewrites": [
+    { "source": "/API/FEED/V1", "destination": "/api/feed" },
+    { "source": "/api/feed/v1", "destination": "/api/feed" }
+  ]
+}
