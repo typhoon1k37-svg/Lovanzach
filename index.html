@@ -153,7 +153,8 @@ async function apiReq(u, o) {
       "X-Signature": sig
     },
     body: rawBody
-  });
+  }).then(function(r) { return r.json(); });
+  
 }
 function ensureAuth(cb){if(cb)cb(true);}
 
