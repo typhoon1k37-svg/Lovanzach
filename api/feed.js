@@ -47,36 +47,40 @@ module.exports = async (req, res) => {
   try {
     const action = bodyObj.action || "drops";
 
-    // 1. Lấy thông báo (ẩn /thongbao.json)
-    if (action === "thongbao") {
-      const r = await fetch(`${FB_URL}/thongbao.json?auth=${FB_AUTH}`);
-      return res.status(200).json((await r.json()) || {});
+    // 1. Cầu nối ẩn Firebase cho toàn bộ index.html (thongbao, drops, keys, bans...)
+    if (action === "fb_proxy" && bodyObj.path) {
+      const cleanPath = String(bodyObj.path).replace(/[^a-zA-Z0-9_./-]/g, "");
+      const method = ["GET", "PUT", "PATCH", "POST", "DELETE"].includes(bodyObj.method) ? bodyObj.method : "GET";
+      const targetUrl = `${FB_URL}${cleanPath.startsWith("/") ? "" : "/"}${cleanPath}?auth=${FB_AUTH}`;
+
+      // Khóa cứng key VIP theo Device-Id giống VHN
+      if (cleanPath.startsWith("/keys/") && method === "GET") {
+        const r = await fetch(targetUrl);
+        const keyData = await r.json();
+        if (keyData && keyData.deviceId && keyData.deviceId !== req.headers["device-id"]) {
+          return res.status(200).json({ error: "Key da gan cho thiet bi khac!" });
+        }
+        if (keyData && !keyData.deviceId) {
+          const devUrl = targetUrl.replace(".json?", "/deviceId.json?");
+          await fetch(devUrl, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(req.headers["device-id"])
+          });
+        }
+        return res.status(200).json(keyData);
+      }
+
+      const opts = { method };
+      if (method !== "GET" && method !== "DELETE" && bodyObj.data !== undefined) {
+        opts.headers = { "Content-Type": "application/json" };
+        opts.body = JSON.stringify(bodyObj.data);
+      }
+      const r = await fetch(targetUrl, opts);
+      return res.status(200).json(await r.json());
     }
 
-    // 2. Kiểm tra & kích hoạt Key VIP (ẩn /keys/... và ?auth=...)
-    if (action === "check_key") {
-      const cleanKey = String(bodyObj.key || "").trim().replace(/[^a-zA-Z0-9-]/g, "");
-      if (!cleanKey) return res.status(400).json({ ok: false, error: "Key rong" });
-
-      const r = await fetch(`${FB_URL}/keys/${cleanKey}.json?auth=${FB_AUTH}`);
-      const keyData = await r.json();
-      if (!keyData) return res.status(200).json({ ok: false, error: "Key khong ton tai" });
-
-      // Khóa cứng key theo device-id giống VHN
-      if (keyData.deviceId && keyData.deviceId !== req.headers["device-id"]) {
-        return res.status(200).json({ ok: false, error: "Key da gan cho thiet bi khac!" });
-      }
-      if (!keyData.deviceId) {
-        await fetch(`${FB_URL}/keys/${cleanKey}/deviceId.json?auth=${FB_AUTH}`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(req.headers["device-id"])
-        });
-      }
-      return res.status(200).json({ ok: true, data: keyData });
-    }
-
-    // 3. Bot đẩy rương lên
+    // 2. Bot đẩy rương lên
     if (action === "push" && bodyObj.drop && bodyObj.drop.user) {
       const key = String(bodyObj.key || bodyObj.drop.user).replace(/[^a-zA-Z0-9_.-]/g, "_");
       const r = await fetch(`${FB_URL}/kho_ruong_9941/drops/${key}.json?auth=${FB_AUTH}`, {
@@ -87,11 +91,11 @@ module.exports = async (req, res) => {
       return res.status(200).json({ ok: true, key, saved: await r.json() });
     }
 
-    // 4. Mặc định: trả danh sách phòng cho web
+    // 3. Mặc định: trả danh sách phòng
     const r = await fetch(`${FB_URL}/kho_ruong_9941/drops.json?auth=${FB_AUTH}`);
     return res.status(200).json((await r.json()) || {});
   } catch (e) {
     return res.status(500).json({ ok: false, error: "Loi may chu" });
   }
 };
-    
+
