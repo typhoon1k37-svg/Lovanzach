@@ -112,6 +112,26 @@ module.exports = async (req, res) => {
       return res.status(200).json({ ok: true });
     }
 
+    if (action === "ban_get") {
+      const rawIp = req.headers["x-forwarded-for"] || req.socket?.remoteAddress || "unknown";
+      const clientIp = String(rawIp).split(",")[0].trim().replace(/[.:]/g, "_");
+      const br = await fetch(`${FB_URL}/bans/${encodeURIComponent(clientIp)}.json?auth=${FB_AUTH}`);
+      const bd = await br.json();
+      return res.status(200).json({ ok: true, ip: clientIp, ban: bd || { f: 0, s: 0, u: 0, b: false } });
+    }
+
+    if (action === "ban_save") {
+      const rawIp = req.headers["x-forwarded-for"] || req.socket?.remoteAddress || "unknown";
+      const clientIp = String(rawIp).split(",")[0].trim().replace(/[.:]/g, "_");
+      const secData = bodyObj.sec || { f: 0, s: 0, u: 0, b: false };
+      await fetch(`${FB_URL}/bans/${encodeURIComponent(clientIp)}.json?auth=${FB_AUTH}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(secData)
+      });
+      return res.status(200).json({ ok: true });
+    }
+
     if (action === "fb_proxy") {
       const p = String(bodyObj.path || "");
       if (!p.startsWith("/bans/") && !p.startsWith("/thongbao") && !p.startsWith("/kho_ruong_9941/thongbao")) {
