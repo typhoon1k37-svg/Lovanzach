@@ -35,7 +35,7 @@ const params = new URLSearchParams(location.search);
 const targetUser = (params.get("k") || params.get("u") || "").replace(/^@/, "").trim();
 const targetUrl = params.get("url") || (targetUser ? "https://www.tiktok.com/@" + encodeURIComponent(targetUser) + "/live" : "https://lovanzach.vercel.app/");
 
-let sec = { f: 0, b: false };
+let sec = { f: 0, b: false, u: 0, s: 1 };
 try { sec = Object.assign(sec, JSON.parse(localStorage.getItem("lz_go_sec") || "{}")); } catch(e){}
 
 async function sha256Hex(str){
@@ -68,9 +68,20 @@ function applyLockUI(){
   const act = document.getElementById("actBtn");
   const chk = document.getElementById("chkBtn");
   const msg = document.getElementById("msg");
-  if(sec.b || sec.f >= MAX_FAIL){
-    sec.b = true;
+  if(sec.u && sec.u > Date.now()){
+    const mins = Math.ceil((sec.u - Date.now()) / 60000);
     inp.disabled = true;
+    act.disabled = true;
+    chk.disabled = true;
+    msg.style.color = "#f87171";
+    msg.innerText = "Quyền truy cập bị chặn! Thử lại sau " + mins + " phút.";
+    return true;
+  }
+  if(sec.u && sec.u <= Date.now()){
+    sec.f = 0; sec.u = 0; sec.b = false; saveSec();
+    inp.disabled = false; act.disabled = false; chk.disabled = false;
+  }
+  if(false){
     act.disabled = true;
     chk.disabled = true;
     msg.style.color = "#f87171";
@@ -106,7 +117,7 @@ async function activate(){
     const res = await callApi({action:"login", key:k});
     if(!res || !res.ok){
       sec.f += 1;
-      if(sec.f >= MAX_FAIL) sec.b = true;
+      if(sec.f >= MAX_FAIL){ sec.b = false; sec.u = Date.now() + 3600000; sec.s = 1; }
       saveSec();
       if(applyLockUI()) return;
       const left = MAX_FAIL - sec.f;
@@ -114,7 +125,7 @@ async function activate(){
       msg.innerText = ((res && res.error) ? res.error : "Key sai hoặc hết hạn!");
       return;
     }
-    sec = { f: 0, b: false };
+    sec = { f: 0, b: false, u: 0, s: 0 };
     saveSec();
     const exp = res.exp === -1 ? -1 : res.exp;
     localStorage.setItem("lz_vip_key", JSON.stringify({code:res.key, level:res.level, exp:exp}));
