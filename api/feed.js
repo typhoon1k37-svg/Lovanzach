@@ -151,7 +151,7 @@ module.exports = async (req, res) => {
       try {
         const dvr = await fetch(`${FB_URL}/vip_devices/${encodeURIComponent(deviceId)}.json?auth=${FB_AUTH}`);
         const dvd = await dvr.json();
-        if (dvd && (dvd === true || dvd.vip)) vipLv = Number(dvd.level) || 2;
+        if (dvd && (dvd === true || (dvd.vip && (!dvd.exp || Date.now() < Number(dvd.exp))))) vipLv = Number(dvd.level) || 2;
       } catch (e) {}
     }
 
