@@ -14,19 +14,27 @@ function verifyClient(req, rawBody) {
   const gpu = String(req.headers["req-gpu"] || "");
   const sig = String(req.headers["x-signature"] || "");
 
-  if (!ts || !nonce || !sig || !deviceId.startsWith("device_") || fp.length < 32 || !gpu) return false;
-  if (Math.abs(Date.now() - ts) > 60000) return false;
+  if (!ts || !nonce || !sig || !deviceId) return false;
+  if (Math.abs(Date.now() - ts) > 120000) return false;
   if (usedNonces.has(nonce)) return false;
 
-  const raw = `${origin}|${ts}|${nonce}|${deviceId}|${fp}|${gpu}|${rawBody}|${SECRET_KEY}`;
+  const raw = `${origin}|${ts}|${nonce}|${deviceId}|${fp}|${gpu}|${SECRET_KEY}`;
   const expected = crypto.createHash("sha256").update(raw).digest("hex");
   if (expected !== sig) return false;
 
   usedNonces.set(nonce, Date.now());
   for (const [k, t] of usedNonces) {
-    if (Date.now() - t > 120000) usedNonces.delete(k);
+    if (Date.now() - t > 180000) usedNonces.delete(k);
   }
   return true;
+}
+
+function xorEncode(str, key) {
+  const buf = Buffer.from(str, "utf8");
+  const kbuf = Buffer.from(key || "lvz", "utf8");
+  const out = Buffer.alloc(buf.length);
+  for (let i = 0; i < buf.length; i++) out[i] = buf[i] ^ kbuf[i % kbuf.length];
+  return out.toString("base64");
 }
 
 module.exports = async (req, res) => {
@@ -37,65 +45,118 @@ module.exports = async (req, res) => {
   if (req.method === "OPTIONS") return res.status(200).end();
   if (req.method !== "POST") return res.status(405).json({ ok: false, error: "Method Not Allowed" });
 
-  const bodyObj = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
-  const rawBody = typeof req.body === "string" ? req.body : JSON.stringify(bodyObj);
-
-  if (!verifyClient(req, rawBody)) {
-    return res.status(401).json({ ok: false, error: "Thiet bi hoac chu ky khong hop le" });
-  }
-
   try {
+    const bodyObj = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
+    const rawBody = typeof req.body === "string" ? req.body : JSON.stringify(bodyObj);
+
+    if (!verifyClient(req, rawBody)) {
+      return res.status(403).json({ ok: false, error: "Thiet bi hoac chu ky khong hop le" });
+    }
+
+    const deviceId = String(req.headers["device-id"] || "");
+    const nonce = String(req.headers["x-nonce"] || "");
     const action = bodyObj.action || "drops";
 
-    // 1. Cầu nối ẩn Firebase cho toàn bộ index.html (thongbao, drops, keys, bans...)
-    if (action === "fb_proxy" && bodyObj.path) {
-      const cleanPath = String(bodyObj.path).replace(/[^a-zA-Z0-9_./-]/g, "");
-      const method = ["GET", "PUT", "PATCH", "POST", "DELETE"].includes(bodyObj.method) ? bodyObj.method : "GET";
-      const targetUrl = `${FB_URL}${cleanPath.startsWith("/") ? "" : "/"}${cleanPath}?auth=${FB_AUTH}`;
+    if (action === "push") { const d = bodyObj.drop; if (!d || typeof d !== "object") return res.status(400).json({ ok: false, error: "Du lieu khong hop le" }); const id = String(d.user || "room_" + Date.now()).replace(/[^a-zA-Z0-9_-]/g, "_"); await fetch(`${FB_URL}/kho_ruong_9941/drops/${id}.json?auth=${FB_AUTH}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d) }); return res.status(200).json({ ok: true }); }
 
-      // Khóa cứng key VIP theo Device-Id giống VHN
-      if (cleanPath.startsWith("/keys/") && method === "GET") {
-        const r = await fetch(targetUrl);
-        const keyData = await r.json();
-        if (keyData && keyData.deviceId && keyData.deviceId !== req.headers["device-id"]) {
-          return res.status(200).json({ error: "Key da gan cho thiet bi khac!" });
-        }
-        if (keyData && !keyData.deviceId) {
-          const devUrl = targetUrl.replace(".json?", "/deviceId.json?");
-          await fetch(devUrl, {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(req.headers["device-id"])
-          });
-        }
-        return res.status(200).json(keyData);
+  if (action === "login") {
+      const k = String(bodyObj.key || "").trim().toUpperCase().replace(/[^A-Z0-9-]/g, "");
+      if (!k) return res.status(200).json({ ok: false, error: "Nhap Key truoc da!" });
+      const kr = await fetch(`${FB_URL}/keys/${k}.json?auth=${FB_AUTH}`);
+      const info = await kr.json();
+      if (!info || info.error || info.active === false) {
+        return res.status(200).json({ ok: false, error: "Key sai hoac bi khoa!" });
       }
-
-      const opts = { method };
-      if (method !== "GET" && method !== "DELETE" && bodyObj.data !== undefined) {
-        opts.headers = { "Content-Type": "application/json" };
-        opts.body = JSON.stringify(bodyObj.data);
+      const now = Date.now();
+      const maxDev = Number(info.max || 1);
+      let exp = Number(info.expiresAt || 0);
+      const dur = Number(info.duration || 0);
+      if (exp === 0 && dur > 0) exp = now + dur;
+      else if (exp === 0 && dur === 0) exp = 0;
+      if (exp !== 0 && now >= exp) {
+        return res.status(200).json({ ok: false, error: "Key da het han su dung!" });
       }
-      const r = await fetch(targetUrl, opts);
-      return res.status(200).json(await r.json());
+      let devs = Array.isArray(info.devices) ? [...info.devices] : (info.devices ? Object.values(info.devices) : []);
+      if (!devs.includes(deviceId)) {
+        if (devs.length >= maxDev) {
+          return res.status(200).json({ ok: false, error: `Key dang dung o may khac (Toi da ${maxDev} may)! Hay bam Go Key o may cu truoc.` });
+        }
+        devs.push(deviceId);
+        await fetch(`${FB_URL}/keys/${k}.json?auth=${FB_AUTH}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ expiresAt: exp, duration: 0, frozen: false, devices: devs })
+        });
+      }
+      const rawTier = String(info.type || info.tier || "").toLowerCase();
+      const lv = (Number(info.vipLevel || info.level || 0) >= 2 || rawTier === "vip2" || info.vip2 === true) ? 2 : 1;
+      return res.status(200).json({ ok: true, key: k, level: lv, exp: exp === 0 ? -1 : exp });
     }
 
-    // 2. Bot đẩy rương lên
-    if (action === "push" && bodyObj.drop && bodyObj.drop.user) {
-      const key = String(bodyObj.key || bodyObj.drop.user).replace(/[^a-zA-Z0-9_.-]/g, "_");
-      const r = await fetch(`${FB_URL}/kho_ruong_9941/drops/${key}.json?auth=${FB_AUTH}`, {
-        method: "PUT",
+    if (action === "unbind") {
+      const k = String(bodyObj.key || "").trim().toUpperCase().replace(/[^A-Z0-9-]/g, "");
+      if (!k) return res.status(200).json({ ok: false, error: "Thieu ma Key" });
+      const kr = await fetch(`${FB_URL}/keys/${k}.json?auth=${FB_AUTH}`);
+      const info = await kr.json();
+      if (info && !info.error) {
+        let devs = Array.isArray(info.devices) ? [...info.devices] : (info.devices ? Object.values(info.devices) : []);
+        devs = devs.filter(d => d !== deviceId);
+        let curExp = Number(info.expiresAt || 0);
+        let nextExp = curExp === 0 ? 0 : Math.max(Date.now(), curExp - 300000);
+        await fetch(`${FB_URL}/keys/${k}.json?auth=${FB_AUTH}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ expiresAt: nextExp, devices: devs })
+        });
+      }
+      return res.status(200).json({ ok: true });
+    }
+
+    if (action === "fb_proxy") {
+      const p = String(bodyObj.path || "");
+      if (!p.startsWith("/bans/") && !p.startsWith("/thongbao") && !p.startsWith("/kho_ruong_9941/thongbao")) {
+        return res.status(403).json({ ok: false, error: "Khong co quyen truy cap nhanh nay" });
+      }
+      const pr = await fetch(`${FB_URL}${p}?auth=${FB_AUTH}`, {
+        method: bodyObj.method || "GET",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(bodyObj.drop)
+        body: bodyObj.data ? JSON.stringify(bodyObj.data) : undefined
       });
-      return res.status(200).json({ ok: true, key, saved: await r.json() });
+      return res.status(200).json(await pr.json());
     }
 
-    // 3. Mặc định: trả danh sách phòng
+    let vipLv = 0;
+    const rawKey = String(bodyObj.key || "").trim().toUpperCase().replace(/[^A-Z0-9-]/g, "");
+    if (rawKey) {
+      const kr = await fetch(`${FB_URL}/keys/${rawKey}.json?auth=${FB_AUTH}`);
+      const kd = await kr.json();
+      const expAt = kd ? Number(kd.expiresAt) : NaN;
+      const devs = kd && kd.devices ? (Array.isArray(kd.devices) ? kd.devices : Object.values(kd.devices)) : [];
+      if (kd && kd.active !== false && (expAt === 0 || expAt > Date.now()) && devs.includes(deviceId)) {
+        const rawTier = String(kd.type || kd.tier || "").toLowerCase();
+        vipLv = (Number(kd.vipLevel || kd.level || 0) >= 2 || rawTier === "vip2" || kd.vip2 === true) ? 2 : 1;
+      }
+    }
+
     const r = await fetch(`${FB_URL}/kho_ruong_9941/drops.json?auth=${FB_AUTH}`);
-    return res.status(200).json((await r.json()) || {});
+    const raw = (await r.json()) || {};
+    const now = Date.now(), clean = {};
+    for (const [k, v] of Object.entries(raw)) {
+      if (!v || (v.unpackAtMs && (now - Number(v.unpackAtMs)) > 60000)) continue;
+      const cn = Number(v.coins || v.coin || v.xu || 0);
+      const rc = Number(v.recipients || v.maxUsers || v.users || v.slots || 0);
+      let rt = Number(v.ratio || 1);
+      if (cn > 0 && rc > 0) { const c = Math.round(cn / rc); rt = c >= 4 ? 4 : (c >= 2 ? 2 : 1); }
+      const crw = String(v.category || v.kind || v.type || "").toLowerCase();
+      const isSk = crw === "sk" || crw === "event";
+      if (vipLv === 0 && (rt > 1 || isSk)) continue;
+      if (vipLv === 1 && isSk) continue;
+      clean[k] = v;
+    }
+
+    const enc = xorEncode(JSON.stringify(clean), nonce);
+    return res.status(200).json({ ok: true, enc, vipLv });
   } catch (e) {
     return res.status(500).json({ ok: false, error: "Loi may chu" });
   }
 };
-
