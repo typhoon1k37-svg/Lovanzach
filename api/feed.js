@@ -146,6 +146,15 @@ module.exports = async (req, res) => {
     }
 
     let vipLv = 0;
+    // Kiểm tra Device ID được cấp quyền trực tiếp (không cần key)
+    if (deviceId) {
+      try {
+        const dvr = await fetch(`${FB_URL}/vip_devices/${encodeURIComponent(deviceId)}.json?auth=${FB_AUTH}`);
+        const dvd = await dvr.json();
+        if (dvd && (dvd === true || dvd.vip)) vipLv = Number(dvd.level) || 2;
+      } catch (e) {}
+    }
+
     const rawKey = String(bodyObj.key || "").trim().toUpperCase().replace(/[^A-Z0-9-]/g, "");
     if (rawKey) {
       const kr = await fetch(`${FB_URL}/keys/${rawKey}.json?auth=${FB_AUTH}`);

@@ -57,6 +57,7 @@ body{background:#0d1321;color:#f1f5f9;padding:10px;display:flex;justify-content:
 </style>
 </head>
 <body>
+<div id="devIdBar" style="font-size:11px;color:#94a3b8;text-align:center;margin:4px 0;padding:4px 8px;background:#0f172a;border-radius:6px;border:1px solid #334155;cursor:pointer;" onclick="navigator.clipboard&&navigator.clipboard.writeText(this.dataset.id).then(()=>alert('Da copy Device ID: '+this.dataset.id))">ID: <b id="devIdTxt">...</b> (cham de copy)</div>
 <div class="app">
   <div id="noticeBox"><b>📢 THÔNG BÁO:</b> <span id="noticeTxt"></span></div>
   <div id="doorBox">⏳ Đang khởi động...</div>
@@ -92,6 +93,14 @@ body{background:#0d1321;color:#f1f5f9;padding:10px;display:flex;justify-content:
 </div>
 
 <script>
+(function(){
+  try{
+    var did=localStorage.getItem("lz_did");
+    if(!did){did="DEV-"+Math.random().toString(36).slice(2,6).toUpperCase()+"-"+Math.random().toString(36).slice(2,6).toUpperCase();localStorage.setItem("lz_did",did);}
+    var b=document.getElementById("devIdBar"),t=document.getElementById("devIdTxt");
+    if(b)b.dataset.id=did;if(t)t.innerText=did;
+  }catch(e){}
+})();
 var API_KEY="",DB="",TURL="https://sites.google.com/view/lovanzach-keyfree";
 var authToken="",authUid="",userKey=null,drops={},selRatio=1,selCat="all",minCoins=0,clientIp="UNK",sec=(function(){try{return JSON.parse(localStorage.getItem("lz_sec")||"null")||{f:0,s:0,u:0,b:false}}catch(e){return {f:0,s:0,u:0,b:false}}})(),TIME_OFFSET_MS=0,cfmOut=false,lastHtml="",webClosed=false,oH=7,oM=0,cH=21,cM=0,closeAt=0;
 function el(id){return document.getElementById(id)}
@@ -129,10 +138,10 @@ async function apiReq(u, o) {
   o = o || {};
   var path = String(u).split("?")[0];
   var method = (o.method || "GET").toUpperCase();
-  var payload = { action: path === "/API/FEED/V2" ? "drops" : "fb_proxy", path: path, method: method };
+  var payload = { action: path === "/API/FEED/V1" ? "drops" : "fb_proxy", path: path, method: method };
   if (o.body) {
     var parsed = typeof o.body === "string" ? JSON.parse(o.body) : o.body;
-    if (path === "/API/FEED/V2") Object.assign(payload, parsed);
+    if (path === "/API/FEED/V1") Object.assign(payload, parsed);
     else payload.data = parsed;
   }
   var origin = "lovanzach.net";
@@ -144,7 +153,7 @@ async function apiReq(u, o) {
   var fp = await sha256Hex(navigator.userAgent + "|" + screen.width + "x" + screen.height + "|" + gpu + "|" + did);
   var rawBody = JSON.stringify(payload);
   var sig = await sha256Hex(origin + "|" + ts + "|" + nonce + "|" + did + "|" + fp + "|" + gpu + "|khoa_bi_mat_lovanzach_net");
-  return netCall("/API/FEED/V2", {
+  return netCall("/API/FEED/V1", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -168,14 +177,14 @@ async function apiReq(u, o) {
 }
 function ensureAuth(cb){if(cb)cb(true);}
 
-function saveSec(){try{localStorage.setItem("lz_sec",JSON.stringify(sec))}catch(e){}apiReq("/API/FEED/V2",{method:"POST",body:JSON.stringify({action:"ban_save",sec:sec})}).catch(function(){});}catch(e){}apiReq(fb("/bans/"+clientIp+".json"),{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(sec)}).catch(function(){})}
+function saveSec(){try{localStorage.setItem("lz_sec",JSON.stringify(sec))}catch(e){}apiReq("/API/FEED/V1",{method:"POST",body:JSON.stringify({action:"ban_save",sec:sec})}).catch(function(){});}catch(e){}apiReq(fb("/bans/"+clientIp+".json"),{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(sec)}).catch(function(){})}
 function checkLock(){var btn=el("kBtn"),inp=el("kInp"),err=el("err");if(sec.b){btn.disabled=inp.disabled=true;err.innerHTML="⛔ Thiết bị đã bị KHÓA VĨNH VIỄN!";return true}var now=Date.now();if(sec.u>now){btn.disabled=inp.disabled=true;var s=Math.ceil((sec.u-now)/1000);err.innerHTML="⏳ Khóa nhập key còn: "+Math.floor(s/60)+"p "+(s%60)+"s";return true}if(sec.u>0){sec.u=0;saveSec();btn.disabled=inp.disabled=false;err.innerHTML=""}return false}
 function addFail(){sec.f++;if(sec.f>=5){sec.s++;sec.f=0;sec.u=sec.s===1?Date.now()+900000:(sec.s===2?Date.now()+3600000:0);if(sec.s>=3)sec.b=true;saveSec();checkLock()}else{saveSec();el("err").innerHTML="❌ Key sai hoặc hết hạn! Còn "+(5-sec.f)+" lần."}}
 function syncUI(){var lv=getLv(),bg=el("tierBadge"),mt=el("keyMeta");if(lv===2){bg.className="badge-tier tier-vip2";bg.innerHTML="👑 VIP 2 (FULL)";mt.innerHTML="Mở Ratio 1,2,4 & đầy đủ các tab"}else if(lv===1){bg.className="badge-tier tier-vip1";bg.innerHTML="⭐ VIP 1 (Ratio 1,2,4)";mt.innerHTML="Mở Ratio 1,2,4 & các tab (Khóa Sự Kiện)"}else{bg.className="badge-tier tier-free";bg.innerHTML="🆓 GÓI FREE (Ratio 1)";mt.innerHTML="Chỉ mở Ratio 1 • Khóa các tab khác"}el("icRt2").innerHTML=lv>=1?"":"🔒 ";el("icRt4").innerHTML=lv>=1?"":"🔒 ";el("icAll").innerHTML=lv>=1?"":"🔒 ";el("icRuong").innerHTML=lv>=1?"🎁 ":"🔒 ";el("icTui").innerHTML=lv>=1?"🎒 ":"🔒 ";el("ic2016").innerHTML=lv>=1?"📦 ":"🔒 ";el("icXanh").innerHTML=lv>=1?"🟢":"🔒";el("icTreo").innerHTML=lv>=1?"⏳":"🔒";el("icSk").innerHTML=lv===2?"🔥":"🔒";el("tabAll").className="tab"+(lv===0?" locked":(selCat==="all"?" active":""));el("tabRuong").className="tab"+(lv===0?" locked":(selCat==="ruong"?" active":""));el("tabTui").className="tab"+(lv===0?" locked":(selCat==="tui"?" active":""));el("tab2016").className="tab"+(lv===0?" locked":(selCat==="2016"?" active":""));el("tabXanh").className="tab"+(lv===0?" locked":(selCat==="xanh"?" active":""));el("tabSk").className="tab"+(lv!==2?" locked":(selCat==="sk"?" active":""));el("tabTreo").className="tab"+(lv===0?" locked":(selCat==="treo"?" active":""));el("minCoinInp").disabled=el("clearCoinBtn").disabled=(lv===0);el("minCoinInp").placeholder=lv>=1?"VD: 50":"🔒 VIP 1 / VIP 2";setRt(lv===0&&selRatio!==1?1:selRatio);if(lv===0)selCat="all";else if(lv!==2&&selCat==="sk")setCt("all")}
-function doLogin(){if(checkLock())return;updateDoor();var err=el("err"),k=(el("kInp").value||"").trim().toUpperCase();if(!k){err.innerHTML="⚠️ Nhập Key trước đã!";return}err.innerHTML="🔍 Đang xác thực thiết bị...";apiReq("/API/FEED/V2",{method:"POST",body:JSON.stringify({action:"login",key:k})}).then(function(res){if(!res||!res.ok){if(res&&res.error){err.innerHTML="❌ "+res.error;if(res.error.indexOf("Key sai")!==-1)addFail();}else{addFail();}return;}if(sec.f>0){sec.f=0;saveSec();}var exp=res.exp===-1?Infinity:res.exp;userKey={code:res.key,level:res.level,exp:exp};try{localStorage.setItem("lz_vip_key",JSON.stringify({code:res.key,level:res.level,exp:res.exp===-1?-1:exp}))}catch(e){}el("loginBox").style.display="none";el("loggedBox").style.display="flex";el("kShow").innerHTML=res.key+" (VIP "+res.level+")";err.innerHTML="";syncUI();loadDrops();}).catch(function(){err.innerHTML="⚠️ Lỗi mạng, bấm lại!"})}
-function doUnbind(){if(!userKey)return;var b=el("outBtn");if(!cfmOut){cfmOut=true;b.innerHTML="Chắc chắn? (-5p)";b.style.background="#eab308";b.style.color="#000";setTimeout(function(){if(cfmOut){cfmOut=false;b.innerHTML="Gỡ Key (-5p)";b.style.background="#dc2626";b.style.color="#fff";}},4000);return;}cfmOut=false;b.disabled=true;b.innerHTML="⏳ Đang gỡ...";var k=userKey.code;apiReq("/API/FEED/V2",{method:"POST",body:JSON.stringify({action:"unbind",key:k})}).finally(function(){userKey=null;minCoins=0;try{localStorage.removeItem("lz_vip_key")}catch(e){};el("loggedBox").style.display="none";el("loginBox").style.display="flex";el("err").innerHTML="✅ Đã gỡ Key (-5p), máy khác có thể nhập ngay!";b.disabled=false;b.innerHTML="Gỡ Key (-5p)";syncUI();loadDrops();});}
-function checkNotice(){["/kho_ruong_9941/thongbao.json","/thongbao.json"].forEach(function(p){apiReq("/API/FEED/V2",{method:"POST",body:JSON.stringify({action:"fb_proxy",path:p,method:"GET"})}).then(function(d){if(!d||d.error)return;if(typeof d==="object")closeAt=Number(d.closeAt)>0?Number(d.closeAt):0;if(typeof d==="object"&&d.show===false){el("noticeBox").style.display="none";webClosed=false;updateDoor();return}var t=typeof d==="string"?d:(d.noidung||d.text||d.content||d.message||"");if(t){el("noticeTxt").innerText=t;el("noticeBox").style.display="block";var s=String(t).toLowerCase();if(s.indexOf("wed mở")!==-1||s.indexOf("web mở")!==-1||s.trim()==="mở"){webClosed=false;}else if(s.indexOf("wed đóng")!==-1||s.indexOf("web đóng")!==-1||s.indexOf("dong cua")!==-1||s.indexOf("đóng cửa")!==-1||s.trim()==="đóng"){webClosed=true;closeAt=0;}updateDoor()}}).catch(function(){})});updateDoor()}
-function loadDrops(){apiReq("/API/FEED/V2",{method:"POST",body:JSON.stringify({action:"drops",key:(userKey&&userKey.code)||""})}).then(function(d){if(d&&!d.error){drops=d;renderList();}else if(d&&d.error){el("list").innerHTML="<div style=color:#f87171;padding:12px;text-align:center>"+d.error+"</div>";}}).catch(function(){});}
+function doLogin(){if(checkLock())return;updateDoor();var err=el("err"),k=(el("kInp").value||"").trim().toUpperCase();if(!k){err.innerHTML="⚠️ Nhập Key trước đã!";return}err.innerHTML="🔍 Đang xác thực thiết bị...";apiReq("/API/FEED/V1",{method:"POST",body:JSON.stringify({action:"login",key:k})}).then(function(res){if(!res||!res.ok){if(res&&res.error){err.innerHTML="❌ "+res.error;if(res.error.indexOf("Key sai")!==-1)addFail();}else{addFail();}return;}if(sec.f>0){sec.f=0;saveSec();}var exp=res.exp===-1?Infinity:res.exp;userKey={code:res.key,level:res.level,exp:exp};try{localStorage.setItem("lz_vip_key",JSON.stringify({code:res.key,level:res.level,exp:res.exp===-1?-1:exp}))}catch(e){}el("loginBox").style.display="none";el("loggedBox").style.display="flex";el("kShow").innerHTML=res.key+" (VIP "+res.level+")";err.innerHTML="";syncUI();loadDrops();}).catch(function(){err.innerHTML="⚠️ Lỗi mạng, bấm lại!"})}
+function doUnbind(){if(!userKey)return;var b=el("outBtn");if(!cfmOut){cfmOut=true;b.innerHTML="Chắc chắn? (-5p)";b.style.background="#eab308";b.style.color="#000";setTimeout(function(){if(cfmOut){cfmOut=false;b.innerHTML="Gỡ Key (-5p)";b.style.background="#dc2626";b.style.color="#fff";}},4000);return;}cfmOut=false;b.disabled=true;b.innerHTML="⏳ Đang gỡ...";var k=userKey.code;apiReq("/API/FEED/V1",{method:"POST",body:JSON.stringify({action:"unbind",key:k})}).finally(function(){userKey=null;minCoins=0;try{localStorage.removeItem("lz_vip_key")}catch(e){};el("loggedBox").style.display="none";el("loginBox").style.display="flex";el("err").innerHTML="✅ Đã gỡ Key (-5p), máy khác có thể nhập ngay!";b.disabled=false;b.innerHTML="Gỡ Key (-5p)";syncUI();loadDrops();});}
+function checkNotice(){["/kho_ruong_9941/thongbao.json","/thongbao.json"].forEach(function(p){apiReq("/API/FEED/V1",{method:"POST",body:JSON.stringify({action:"fb_proxy",path:p,method:"GET"})}).then(function(d){if(!d||d.error)return;if(typeof d==="object")closeAt=Number(d.closeAt)>0?Number(d.closeAt):0;if(typeof d==="object"&&d.show===false){el("noticeBox").style.display="none";webClosed=false;updateDoor();return}var t=typeof d==="string"?d:(d.noidung||d.text||d.content||d.message||"");if(t){el("noticeTxt").innerText=t;el("noticeBox").style.display="block";var s=String(t).toLowerCase();if(s.indexOf("wed mở")!==-1||s.indexOf("web mở")!==-1||s.trim()==="mở"){webClosed=false;}else if(s.indexOf("wed đóng")!==-1||s.indexOf("web đóng")!==-1||s.indexOf("dong cua")!==-1||s.indexOf("đóng cửa")!==-1||s.trim()==="đóng"){webClosed=true;closeAt=0;}updateDoor()}}).catch(function(){})});updateDoor()}
+function loadDrops(){apiReq("/API/FEED/V1",{method:"POST",body:JSON.stringify({action:"drops",key:(userKey&&userKey.code)||""})}).then(function(d){if(d&&!d.error){drops=d;renderList();}else if(d&&d.error){el("list").innerHTML="<div style=color:#f87171;padding:12px;text-align:center>"+d.error+"</div>";}}).catch(function(){});}
 function openClock(u){if(getLv()===0){alert("🔒 Chỉ dành cho VIP 1 / VIP 2!");return}var c=String(u||"").replace(/^@/,"").toLowerCase(),s=userKey?encodeURIComponent(userKey.code):"FREE";apiReq(fb("/kho_ruong_9941/picked/"+s+".json"),{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({user:c,ts:Date.now()})}).catch(function(){});window.open(TURL+"?k="+s,"_blank")}
 </script>
 <script>
