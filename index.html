@@ -56,8 +56,8 @@ body{background:#0d1321;color:#f1f5f9;padding:10px;display:flex;justify-content:
 .btn-clock.locked{color:#64748b;border-color:#1e293b}
 </style>
 </head>
-<body>
-<div id="devIdBar" style="font-size:11px;color:#94a3b8;text-align:center;margin:4px 0;padding:4px 8px;background:#0f172a;border-radius:6px;border:1px solid #334155;cursor:pointer;" onclick="navigator.clipboard&&navigator.clipboard.writeText(this.dataset.id).then(()=>alert('Da copy Device ID: '+this.dataset.id))">ID: <b id="devIdTxt">...</b> (cham de copy)</div>
+<body style="padding-top:32px">
+<div id="devIdBar" style="position:fixed;top:0;left:0;right:0;z-index:9999;font-size:12px;color:#e2e8f0;text-align:center;padding:5px 8px;background:#0f172a;border-bottom:1px solid #334155;cursor:pointer;" onclick="navigator.clipboard&&navigator.clipboard.writeText(this.dataset.id).then(()=>alert('Da copy Device ID: '+this.dataset.id))">ID: <b id="devIdTxt">...</b> (cham de copy)</div>
 <div class="app">
   <div id="noticeBox"><b>📢 THÔNG BÁO:</b> <span id="noticeTxt"></span></div>
   <div id="doorBox">⏳ Đang khởi động...</div>
