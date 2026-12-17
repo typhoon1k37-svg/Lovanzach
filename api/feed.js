@@ -49,7 +49,10 @@ module.exports = async (req, res) => {
     const bodyObj = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
     const rawBody = typeof req.body === "string" ? req.body : JSON.stringify(bodyObj);
 
-    if (!verifyClient(req, rawBody)) {
+    const ref = String(req.headers["origin"] || req.headers["referer"] || "");
+  const isMyWeb = ref.startsWith("https://lovanzach.vercel.app");
+  const isReadNotice = bodyObj.action === "fb_proxy" && (!bodyObj.method || bodyObj.method === "GET") && String(bodyObj.path || "").includes("thongbao");
+  if (!(isReadNotice && isMyWeb) && !verifyClient(req, rawBody)) {
       return res.status(403).json({ ok: false, error: "Thiet bi hoac chu ky khong hop le" });
     }
 
