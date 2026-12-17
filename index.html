@@ -161,6 +161,7 @@ async function apiReq(u, o) {
       "X-Timestamp": ts,
       "X-Nonce": nonce,
       "Device-Id": did,
+        "X-Lz-Did": (localStorage.getItem("lz_did") || ""),
       "Req-Fp": fp,
       "Req-Gpu": gpu,
       "X-Signature": sig
