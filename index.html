@@ -194,7 +194,7 @@ function loadDrops(){apiReq("/API/FEED/V1",{method:"POST",body:JSON.stringify({a
     if(typeof syncUI==="function")syncUI();
   }
   drops=d;renderList();
-}else if(d&&d.error){el("list").innerHTML="<div style=color:#f87171;padding:12px;text-align:center>"+d.error+"</div>";}}).catch(function(){});}
+}}else if(d&&d.error){el("list").innerHTML="<div style=color:#f87171;padding:12px;text-align:center>"+d.error+"</div>";}}).catch(function(){});}
 function openClock(u){if(getLv()===0){alert("🔒 Chỉ dành cho VIP 1 / VIP 2!");return}var c=String(u||"").replace(/^@/,"").toLowerCase(),s=userKey?encodeURIComponent(userKey.code):"FREE";apiReq(fb("/kho_ruong_9941/picked/"+s+".json"),{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({user:c,ts:Date.now()})}).catch(function(){});window.open(TURL+"?k="+s,"_blank")}
 </script>
 <script>
