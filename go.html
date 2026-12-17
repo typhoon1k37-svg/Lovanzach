@@ -13,7 +13,9 @@
   p{margin:0 0 22px;font-size:14px;color:#9ca3af;line-height:1.45}
   .btn{width:100%;padding:13px;border:none;border-radius:10px;background:#3b82f6;color:#fff;font-size:15px;font-weight:600;cursor:pointer;transition:.15s}
   .btn:active{transform:scale(.98);opacity:.9}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
   input{width:100%;margin:14px 0;padding:13px;border-radius:10px;border:none;background:#fff;color:#111;font-size:15px;text-align:center;font-weight:600;letter-spacing:1px;outline:none}
+  input:disabled{background:#cbd5e1;color:#475569}
   #msg{margin-top:12px;font-size:13px;min-height:18px;color:#f87171}
 </style>
 </head>
@@ -22,15 +24,19 @@
   <div class="dot" id="ico"></div>
   <h2>Nhập key để kích hoạt</h2>
   <p>Nhập key bạn nhận từ người bán để mở thiết bị này.</p>
-  <button class="btn" onclick="checkPerm()">Kiểm tra lại quyền</button>
+  <button class="btn" id="chkBtn" onclick="checkPerm()">Kiểm tra lại quyền</button>
   <input id="kInp" placeholder="KEY-XXXX-XXXX-XXXX" autocomplete="off">
-  <button class="btn" onclick="activate()">Kích hoạt</button>
+  <button class="btn" id="actBtn" onclick="activate()">Kích hoạt</button>
   <div id="msg"></div>
 </div>
 <script>
+const MAX_FAIL = 10;
 const params = new URLSearchParams(location.search);
 const targetUser = (params.get("k") || params.get("u") || "").replace(/^@/, "").trim();
 const targetUrl = params.get("url") || (targetUser ? "https://www.tiktok.com/@" + encodeURIComponent(targetUser) + "/live" : "https://lovanzach.vercel.app/");
+
+let sec = { f: 0, b: false };
+try { sec = Object.assign(sec, JSON.parse(localStorage.getItem("lz_go_sec") || "{}")); } catch(e){}
 
 async function sha256Hex(str){
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
@@ -53,12 +59,33 @@ async function callApi(payload){
   });
   return r.json();
 }
+function saveSec(){
+  try { localStorage.setItem("lz_go_sec", JSON.stringify(sec)); } catch(e){}
+  callApi({ action: "ban_save", sec: sec }).catch(()=>{});
+}
+function applyLockUI(){
+  const inp = document.getElementById("kInp");
+  const act = document.getElementById("actBtn");
+  const chk = document.getElementById("chkBtn");
+  const msg = document.getElementById("msg");
+  if(sec.b || sec.f >= MAX_FAIL){
+    sec.b = true;
+    inp.disabled = true;
+    act.disabled = true;
+    chk.disabled = true;
+    msg.style.color = "#f87171";
+    msg.innerText = "Thiết bị đã bị chặn do nhập sai key 10 lần!";
+    return true;
+  }
+  return false;
+}
 function goTikTok(){
   document.getElementById("msg").style.color="#4ade80";
   document.getElementById("msg").innerText="Xác minh thành công! Đang chuyển sang TikTok...";
   setTimeout(()=>{ location.href = targetUrl; }, 400);
 }
 function checkPerm(){
+  if(applyLockUI()) return false;
   try{
     const sk = JSON.parse(localStorage.getItem("lz_vip_key") || "null");
     if(sk && sk.code && (sk.exp === -1 || sk.exp > Date.now())){
@@ -70,6 +97,7 @@ function checkPerm(){
   return false;
 }
 async function activate(){
+  if(applyLockUI()) return;
   const k = document.getElementById("kInp").value.trim().toUpperCase();
   const msg = document.getElementById("msg");
   if(!k){ msg.style.color="#f87171"; msg.innerText="Vui lòng nhập Key!"; return; }
@@ -77,9 +105,17 @@ async function activate(){
   try{
     const res = await callApi({action:"login", key:k});
     if(!res || !res.ok){
-      msg.style.color="#f87171"; msg.innerText = (res && res.error) ? res.error : "Key sai hoặc hết hạn!";
+      sec.f += 1;
+      if(sec.f >= MAX_FAIL) sec.b = true;
+      saveSec();
+      if(applyLockUI()) return;
+      const left = MAX_FAIL - sec.f;
+      msg.style.color="#f87171";
+      msg.innerText = ((res && res.error) ? res.error : "Key sai hoặc hết hạn!") + " (Còn " + left + " lần)";
       return;
     }
+    sec = { f: 0, b: false };
+    saveSec();
     const exp = res.exp === -1 ? -1 : res.exp;
     localStorage.setItem("lz_vip_key", JSON.stringify({code:res.key, level:res.level, exp:exp}));
     goTikTok();
@@ -87,11 +123,14 @@ async function activate(){
     msg.style.color="#f87171"; msg.innerText="Lỗi mạng, thử lại!";
   }
 }
-// Tự động kiểm tra ngay khi mở link từ Telegram
-try{
-  const sk = JSON.parse(localStorage.getItem("lz_vip_key") || "null");
-  if(sk && sk.code && (sk.exp === -1 || sk.exp > Date.now())) goTikTok();
-}catch(e){}
+
+// Kiểm tra khóa ngay khi vừa mở trang
+if(!applyLockUI()){
+  try{
+    const sk = JSON.parse(localStorage.getItem("lz_vip_key") || "null");
+    if(sk && sk.code && (sk.exp === -1 || sk.exp > Date.now())) goTikTok();
+  }catch(e){}
+}
 </script>
 </body>
 </html>
