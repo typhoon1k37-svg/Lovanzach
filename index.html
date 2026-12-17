@@ -174,64 +174,22 @@ function addFail(){sec.f++;if(sec.f>=5){sec.s++;sec.f=0;sec.u=sec.s===1?Date.now
 function syncUI(){var lv=getLv(),bg=el("tierBadge"),mt=el("keyMeta");if(lv===2){bg.className="badge-tier tier-vip2";bg.innerHTML="👑 VIP 2 (FULL)";mt.innerHTML="Mở Ratio 1,2,4 & đầy đủ các tab"}else if(lv===1){bg.className="badge-tier tier-vip1";bg.innerHTML="⭐ VIP 1 (Ratio 1,2,4)";mt.innerHTML="Mở Ratio 1,2,4 & các tab (Khóa Sự Kiện)"}else{bg.className="badge-tier tier-free";bg.innerHTML="🆓 GÓI FREE (Ratio 1)";mt.innerHTML="Chỉ mở Ratio 1 • Khóa các tab khác"}el("icRt2").innerHTML=lv>=1?"":"🔒 ";el("icRt4").innerHTML=lv>=1?"":"🔒 ";el("icAll").innerHTML=lv>=1?"":"🔒 ";el("icRuong").innerHTML=lv>=1?"🎁 ":"🔒 ";el("icTui").innerHTML=lv>=1?"🎒 ":"🔒 ";el("ic2016").innerHTML=lv>=1?"📦 ":"🔒 ";el("icXanh").innerHTML=lv>=1?"🟢":"🔒";el("icTreo").innerHTML=lv>=1?"⏳":"🔒";el("icSk").innerHTML=lv===2?"🔥":"🔒";el("tabAll").className="tab"+(lv===0?" locked":(selCat==="all"?" active":""));el("tabRuong").className="tab"+(lv===0?" locked":(selCat==="ruong"?" active":""));el("tabTui").className="tab"+(lv===0?" locked":(selCat==="tui"?" active":""));el("tab2016").className="tab"+(lv===0?" locked":(selCat==="2016"?" active":""));el("tabXanh").className="tab"+(lv===0?" locked":(selCat==="xanh"?" active":""));el("tabSk").className="tab"+(lv!==2?" locked":(selCat==="sk"?" active":""));el("tabTreo").className="tab"+(lv===0?" locked":(selCat==="treo"?" active":""));el("minCoinInp").disabled=el("clearCoinBtn").disabled=(lv===0);el("minCoinInp").placeholder=lv>=1?"VD: 50":"🔒 VIP 1 / VIP 2";setRt(lv===0&&selRatio!==1?1:selRatio);if(lv===0)selCat="all";else if(lv!==2&&selCat==="sk")setCt("all")}
 function doLogin(){if(checkLock())return;updateDoor();var err=el("err"),k=(el("kInp").value||"").trim().toUpperCase();if(!k){err.innerHTML="⚠️ Nhập Key trước đã!";return}err.innerHTML="🔍 Đang xác thực thiết bị...";apiReq("/API/FEED/V2",{method:"POST",body:JSON.stringify({action:"login",key:k})}).then(function(res){if(!res||!res.ok){if(res&&res.error){err.innerHTML="❌ "+res.error;if(res.error.indexOf("Key sai")!==-1)addFail();}else{addFail();}return;}if(sec.f>0){sec.f=0;saveSec();}var exp=res.exp===-1?Infinity:res.exp;userKey={code:res.key,level:res.level,exp:exp};try{localStorage.setItem("lz_vip_key",JSON.stringify({code:res.key,level:res.level,exp:res.exp===-1?-1:exp}))}catch(e){}el("loginBox").style.display="none";el("loggedBox").style.display="flex";el("kShow").innerHTML=res.key+" (VIP "+res.level+")";err.innerHTML="";syncUI();loadDrops();}).catch(function(){err.innerHTML="⚠️ Lỗi mạng, bấm lại!"})}
 function doUnbind(){if(!userKey)return;var b=el("outBtn");if(!cfmOut){cfmOut=true;b.innerHTML="Chắc chắn? (-5p)";b.style.background="#eab308";b.style.color="#000";setTimeout(function(){if(cfmOut){cfmOut=false;b.innerHTML="Gỡ Key (-5p)";b.style.background="#dc2626";b.style.color="#fff";}},4000);return;}cfmOut=false;b.disabled=true;b.innerHTML="⏳ Đang gỡ...";var k=userKey.code;apiReq("/API/FEED/V2",{method:"POST",body:JSON.stringify({action:"unbind",key:k})}).finally(function(){userKey=null;minCoins=0;try{localStorage.removeItem("lz_vip_key")}catch(e){};el("loggedBox").style.display="none";el("loginBox").style.display="flex";el("err").innerHTML="✅ Đã gỡ Key (-5p), máy khác có thể nhập ngay!";b.disabled=false;b.innerHTML="Gỡ Key (-5p)";syncUI();loadDrops();});}
-function checkNotice(){["/kho_ruong_9941/thongbao.json","/thongbao.json"].forEach(function(p){apiReq(DB+p+"?t="+Date.now()).then(function(d){if(!d||d.error)return;if(typeof d==="object")closeAt=Number(d.closeAt)>0?Number(d.closeAt):0;if(typeof d==="object"&&d.show===false){el("noticeBox").style.display="none";webClosed=false;updateDoor();return}var t=typeof d==="string"?d:(d.noidung||d.text||d.content||d.message||"");if(t){el("noticeTxt").innerText=t;el("noticeBox").style.display="block";var s=String(t).toLowerCase();if(s.indexOf("wed mở")!==-1||s.indexOf("web mở")!==-1||s.trim()==="mở"){webClosed=false;}else if(s.indexOf("wed đóng")!==-1||s.indexOf("web đóng")!==-1||s.indexOf("dong cua")!==-1||s.indexOf("đóng cửa")!==-1||s.trim()==="đóng"){webClosed=true;closeAt=0;}updateDoor()}}).catch(function(){})});updateDoor()}
-function loadDrops(){apiReq("/API/FEED/V2",{method:"POST",body:JSON.stringify({action:"drops",key:(userKey&&userKey.code)||""})}).then(function(d){if(d&&!d.error){drops=d;renderList();}else if(d&&d.error){el("list").innerHTML="<div style=color:#f87171;padding:12px;text-align:center>"+d.error+"</div>";}}).catch(function(){});}
-function openClock(u){if(getLv()===0){alert("🔒 Chỉ dành cho VIP 1 / VIP 2!");return}var c=String(u||"").replace(/^@/,"").toLowerCase(),s=userKey?encodeURIComponent(userKey.code):"FREE";apiReq(fb("/kho_ruong_9941/picked/"+s+".json"),{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({user:c,ts:Date.now()})}).catch(function(){});window.open(TURL+"?k="+s,"_blank")}
-</script>
-<script>
-function renderList(){
-  var now=Date.now(),lv=getLv(),req=lv>=1?minCoins:0,c1=0,c2=0,c4=0,ca=0,cr=0,ct=0,c20=0,cx=0,cs=0,ch=0,arr=[],seen={},vals=Object.values(drops||{});
-  for(var i=0;i!==vals.length;i++){
-    var x=vals[i];if(!x||!x.user)continue;
-    var u=String(x.user).replace(/^@/,"").trim().toLowerCase();if(!u||seen[u])continue;
-    var lb=String(x.label||x.title||x.text||x.desc||"").toLowerCase();
-    var crw=String(x.category||x.kind||x.type||"").toLowerCase();
-    var st=String(x.status||lb).toLowerCase();
-    var exp=Number(x.unpackAtMs||0);if(exp>0)exp+=TIME_OFFSET_MS;
-    var rawTxt=lb+" "+crw+" "+String(x.raw||x.info||x.detail||"").toLowerCase();
-    var cn=Number(x.coins||x.coin||x.xu||0);
-    var rc=Number(x.recipients||x.maxUsers||x.users||x.people||x.slots||x.count||x.num||0);
-    if(!rc){
-      var mSlash=rawTxt.match(/(\d+)\s*\/\s*(\d+)/);
-      if(mSlash){if(!cn)cn=Number(mSlash[1]);rc=Number(mSlash[2])}
-    }
-    var rt=1;
-    if(cn>0&&rc>0){
-      var calc=Math.round(cn/rc);
-      rt=calc>=4?4:(calc>=2?2:1);
-    }else{
-      rt=Number(x.ratio||0);
-      if(rt!==1&&rt!==2&&rt!==4)rt=(rawTxt.indexOf("ratio 4")!==-1||rawTxt.indexOf("x4")!==-1)?4:((rawTxt.indexOf("ratio 2")!==-1||rawTxt.indexOf("x2")!==-1)?2:1);
-    }
-    var isTr=(exp>0&&now>=exp&&30000>(now-exp))||x.hanging||x.treo||st.indexOf("treo")!==-1;
-    if(!isTr&&now>=exp)continue;
-    var cat=isTr?"treo":((crw==="sk"||crw==="event"||rawTxt.indexOf("sự kiện")!==-1||rawTxt.indexOf("su kien")!==-1)?"sk":((crw==="xanh"||rawTxt.indexOf("120/80")!==-1||rawTxt.indexOf("xanh")!==-1||(cn===120&&(rc===80||rc===0)))?"xanh":((crw==="2016"||rawTxt.indexOf("20/16")!==-1||(cn===20&&(rc===16||rc===0)))?"2016":((crw==="tui"||crw==="túi"||rawTxt.indexOf("túi")!==-1||rawTxt.indexOf("tui")!==-1)?"tui":"ruong"))));
-    if(req>0&&req>cn)continue;
-    seen[u]=1;if(rt===1)c1++;else if(rt===2)c2++;else if(rt===4)c4++;
-    if(rt!==selRatio)continue;
-    ca++;if(cat==="ruong")cr++;else if(cat==="tui")ct++;else if(cat==="2016")c20++;else if(cat==="xanh")cx++;else if(cat==="sk")cs++;else if(cat==="treo")ch++;
-    if(selCat!=="all"&&cat!==selCat)continue;
-    arr.push({u:u,lb:x.label||"",cat:cat,rt:rt,cn:cn,rc:rc,exp:exp,isTr:isTr,url:x.url||x.link||("https://www.tiktok.com/@"+u+"/live")});
-  }
-  el("cRt1").innerHTML=c1;el("cRt2").innerHTML=c2;el("cRt4").innerHTML=c4;
-  el("cAll").innerHTML=ca;el("cRuong").innerHTML=cr;el("cTui").innerHTML=ct;el("c2016").innerHTML=c20;el("cXanh").innerHTML=cx;el("cSk").innerHTML=cs;el("cTreo").innerHTML=ch;
-  arr.sort(function(a,b){if(a.isTr!==b.isTr)return a.isTr?1:-1;return a.exp-b.exp});
-  if(!arr.length){
-    var hEmpty='<div style="text-align:center;color:#64748b;font-size:12.5px;padding:18px">Chưa có phòng nào ở Ratio '+selRatio+'...</div>';
-    if(lastHtml!==hEmpty){lastHtml=hEmpty;el("list").innerHTML=hEmpty}
-    return;
-  }
-  var html=arr.map(function(o){
-    var left=Math.max(0,Math.floor((o.exp-now)/1000));
-    var cls=o.isTr?"treo":(left<=30?"hot":(left<=90?"warm":"cool"));
-    var tVal=o.isTr?"TREO":(pad2(Math.floor(left/60))+":"+pad2(left%60));
-    var tSub=o.isTr?"ĐANG MỞ":(left<=30?"SẮP MỞ":"CHỜ MỞ");
-    var cTag=o.cat==="sk"?'<span class="tag tag-sk">🔥 SỰ KIỆN</span>':(o.cat==="xanh"?'<span class="tag tag-xanh">🟢 120/80</span>':(o.cat==="2016"?'<span class="tag tag-2016">📦 20/16</span>':(o.cat==="tui"?'<span class="tag tag-tui">🎒 TÚI</span>':(o.cat==="treo"?'<span class="tag tag-treo">⏳ TREO</span>':'<span class="tag tag-ruong">🎁 RƯƠNG</span>'))));
-    var rTag='<span class="tag tag-ratio">x'+o.rt+'</span>';
-    var infoTxt=(o.cn>0||o.rc>0)?("💰 "+o.cn+" xu • 👥 "+o.rc+" người"):(o.lb||"Phòng Live");
-    return '<div class="card"><div class="time-box '+cls+'"><div class="t-val">'+tVal+'</div><div class="t-sub">'+tSub+'</div></div><div class="card-left"><div style="margin-bottom:4px">'+cTag+rTag+'</div><div style="font-weight:800;font-size:13px;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">@'+o.u+'</div><div style="font-size:11.5px;color:#94a3b8;margin-top:2px">'+infoTxt+'</div></div><div class="action-col"><a class="join" href="'+o.url+'" target="_blank">Vào Live</a><button type="button" class="btn-clock'+(lv===0?" locked":"")+'" onclick="openClock(\''+o.u+'\')">⏰ Hẹn giờ</button></div></div>';
-  }).join("");
-  if(lastHtml!==html){lastHtml=html;el("list").innerHTML=html}
+function checkNotice(){
+  ["/kho_ruong_9941/thongbao.json","/thongbao.json"].forEach(function(p){
+    apiReq("/API/FEED/V2",{method:"POST",body:JSON.stringify({action:"fb_proxy",path:p,method:"GET"})})
+      .then(function(d){
+        if(!d||d.error)return;
+        if(typeof d==="object")closeAt=Number(d.closeAt)>0?Number(d.closeAt):0;
+        if(typeof d==="object"&&d.show===false){el("noticeBox").style.display="none";webClosed=false;updateDoor();return}
+        var t=typeof d==="string"?d:(d.noidung||d.text||d.content||d.message||"");
+        if(t){el("noticeTxt").innerText=t;el("noticeBox").style.display="block";
+          var s=String(t).toLowerCase();
+          if(s.indexOf("wed mở")!==-1||s.indexOf("web mở")!==-1||s.trim()==="mở"){webClosed=false}
+          else if(s.indexOf("wed đóng")!==-1||s.indexOf("web đóng")!==-1||s.indexOf("đóng cửa")!==-1||s.trim()==="đóng"){webClosed=true;closeAt=0;}
+          updateDoor()
+        }
+      }).catch(function(){})
+  });
 }
 
 setInterval(function(){
