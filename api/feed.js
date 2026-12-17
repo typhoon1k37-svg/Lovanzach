@@ -152,7 +152,8 @@ module.exports = async (req, res) => {
     // Kiểm tra Device ID được cấp quyền trực tiếp (không cần key)
     if (deviceId) {
       try {
-        const dvr = await fetch(`${FB_URL}/vip_devices/${encodeURIComponent(deviceId)}.json?auth=${FB_AUTH}`);
+        const didCheck = String(req.headers["x-lz-did"] || deviceId);
+        const dvr = await fetch(`${FB_URL}/vip_devices/${encodeURIComponent(didCheck)}.json?auth=${FB_AUTH}`);
         const dvd = await dvr.json();
         if (dvd && (dvd === true || (dvd.vip && (!dvd.exp || Date.now() < Number(dvd.exp))))) vipLv = Number(dvd.level) || 2;
       } catch (e) {}
