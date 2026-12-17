@@ -74,7 +74,7 @@ function applyLockUI(){
     act.disabled = true;
     chk.disabled = true;
     msg.style.color = "#f87171";
-    msg.innerText = "Thiết bị đã bị chặn do nhập sai key 10 lần!";
+    msg.innerText = "Quyền truy cập bị chặn do nhập sai quá nhiều lần";
     return true;
   }
   return false;
@@ -111,7 +111,7 @@ async function activate(){
       if(applyLockUI()) return;
       const left = MAX_FAIL - sec.f;
       msg.style.color="#f87171";
-      msg.innerText = ((res && res.error) ? res.error : "Key sai hoặc hết hạn!") + " (Còn " + left + " lần)";
+      msg.innerText = ((res && res.error) ? res.error : "Key sai hoặc hết hạn!");
       return;
     }
     sec = { f: 0, b: false };
