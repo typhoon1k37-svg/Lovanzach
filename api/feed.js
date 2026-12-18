@@ -173,6 +173,28 @@ module.exports = async (req, res) => {
 
     const r = await fetch(`${FB_URL}/kho_ruong_9941/drops.json?auth=${FB_AUTH}`);
     const raw = (await r.json()) || {};
+  // --- GOP THEM NGUON DV321 ---
+  try {
+    const { fetchDv321Rooms } = await import("./dv321.js");
+    const { normalizeRoom } = await import("./merge-feed.js");
+    const dvRes = await fetchDv321Rooms(bodyObj && bodyObj.dv321Rows ? bodyObj.dv321Rows : null);
+    if (dvRes && dvRes.ok && Array.isArray(dvRes.rows)) {
+      const nowMs = Date.now();
+      for (const item of dvRes.rows) {
+        const norm = normalizeRoom(item, "dv321");
+        const k = norm._id || ("dv321_" + Math.random().toString(36).slice(2, 8));
+        if (!raw[k]) {
+          raw[k] = {
+            ...norm,
+            unPackAtMs: Number(norm.unPackAtMs || norm.at || nowMs)
+          };
+        }
+      }
+    }
+  } catch (dvErr) {
+    // Bo qua loi DV321 de khong lam dut luong VHN hien tai
+  }
+  // --- HET PHAN GOP DV321 ---
     const now = Date.now(), clean = {};
     for (const [k, v] of Object.entries(raw)) {
       if (!v || (v.unpackAtMs && (now - Number(v.unpackAtMs)) > 60000)) continue;
