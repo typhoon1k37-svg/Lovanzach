@@ -5,7 +5,7 @@ export default async function handler(req, res) {
   if (req.method === "OPTIONS") return res.status(200).end();
 
   const DB = "https://lovanzach-default-rtdb.firebaseio.com";
-  const AUTH = process.env.FB_AUTH;
+  const AUTH = process.env.FB_AUTH || "2uojOxeIwzyc0rcfG6dz6PBqm7h5D9Y1kq4s2BEe";
   if (!AUTH) return res.status(500).json({ error: "Chưa cấu hình FB_AUTH trên Vercel" });
 
   const today = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
