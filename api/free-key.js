@@ -1,3 +1,5 @@
+import crypto from "crypto";
+
 export default async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
@@ -22,11 +24,37 @@ export default async function handler(req, res) {
     return r.json();
   }
 
+  function makeCode() {
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let rand = "";
+    for (let i = 0; i < 6; i++) rand += chars[crypto.randomInt(0, chars.length)];
+    return "LZ-" + rand;
+  }
+
   try {
     const claimed = await fb(`/free_claims/${today}/${clientIp}`);
     const pool = (await fb(`/free_pool/${today}`)) || {};
     const avail = Object.entries(pool).filter(([_, v]) => v && v.used === false);
 
+    // 1. Tạo mã riêng cho IP hiện tại (dùng cho trang sau Link4m)
+    if (req.method === "GET" && req.query && req.query.action === "gen") {
+      if (claimed && claimed.key) {
+        return res.status(200).json({ today, alreadyClaimed: true, key: claimed.key });
+      }
+      const existing = await fb(`/free_codes/${today}/${clientIp}`);
+      if (existing && existing.code && !existing.used) {
+        return res.status(200).json({ today, code: existing.code });
+      }
+      const newCode = makeCode();
+      await fb(`/free_codes/${today}/${clientIp}`, "PUT", {
+        code: newCode,
+        used: false,
+        at: Date.now(),
+      });
+      return res.status(200).json({ today, code: newCode });
+    }
+
+    // 2. Lấy trạng thái trang Nhận Key Free
     if (req.method === "GET") {
       const fail = (await fb(`/free_fail/${today}/${clientIp}`)) || { f: 0, u: 0 };
       if (fail.u && fail.u > Date.now()) {
@@ -38,6 +66,7 @@ export default async function handler(req, res) {
       return res.status(200).json({ today, claimedKey: null, remain: avail.length });
     }
 
+    // 3. Kiểm tra mã riêng của IP và phát Key
     if (req.method === "POST") {
       const fail = (await fb(`/free_fail/${today}/${clientIp}`)) || { f: 0, u: 0 };
       if (fail.u && fail.u > Date.now()) {
@@ -49,11 +78,9 @@ export default async function handler(req, res) {
 
       const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
       const inputCode = String(body.code || "").trim().toUpperCase();
+      const myCodeObj = await fb(`/free_codes/${today}/${clientIp}`);
 
-      // Lấy mã hợp lệ hôm nay từ Firebase (/free_code/${today})
-      const validCode = String((await fb(`/free_code/${today}`)) || "").trim().toUpperCase();
-
-      if (!validCode || inputCode !== validCode) {
+      if (!myCodeObj || myCodeObj.used || !myCodeObj.code || inputCode !== myCodeObj.code.toUpperCase()) {
         const newF = (fail.f || 0) + 1;
         const isLock = newF >= MAX_FAIL;
         const unlockAt = isLock ? Date.now() + LOCK_MS : 0;
@@ -68,7 +95,8 @@ export default async function handler(req, res) {
         });
       }
 
-      // Nhập đúng -> reset lỗi
+      // Đúng mã -> đánh dấu đã dùng mã & reset lỗi
+      await fb(`/free_codes/${today}/${clientIp}`, "PATCH", { used: true });
       await fb(`/free_fail/${today}/${clientIp}`, "PUT", { f: 0, u: 0 });
 
       if (avail.length === 0) {
