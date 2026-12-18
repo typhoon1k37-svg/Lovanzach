@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mã Xác Nhận - Lovanzach</title>
+  <style>
+    body { margin:0; font-family:system-ui,sans-serif; background:#0f172a; color:#f8fafc; display:flex; align-items:center; justify-content:center; min-height:100vh; padding:16px; }
+    .card { background:#1e293b; border:1px solid #334155; border-radius:14px; padding:24px; max-width:360px; width:100%; text-align:center; }
+    h2 { margin:0 0 8px; font-size:18px; color:#38bdf8; }
+    .code { font-size:24px; font-weight:700; letter-spacing:2px; background:#0f172a; border:1px dashed #22c55e; color:#4ade80; padding:14px; border-radius:10px; margin:16px 0; user-select:all; }
+    button { width:100%; padding:12px; border:none; border-radius:10px; background:#22c55e; color:#052e16; font-weight:700; font-size:15px; cursor:pointer; }
+    p { font-size:13px; color:#94a3b8; margin:12px 0 0; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>🎁 MÃ XÁC NHẬN CỦA BẠN</h2>
+    <div id="codeBox" class="code">Đang tạo mã...</div>
+    <button id="copyBtn" disabled>📋 SAO CHÉP MÃ</button>
+    <p id="note">Hãy copy mã này dán vào trang Nhận Key Free. Mỗi máy chỉ có 1 mã riêng.</p>
+  </div>
+  <script>
+    const codeBox = document.getElementById("codeBox");
+    const copyBtn = document.getElementById("copyBtn");
+    const note = document.getElementById("note");
+    fetch("https://lovanzach.vercel.app/api/free-key?action=gen")
+      .then(r => r.json())
+      .then(d => {
+        if (d.alreadyClaimed) {
+          codeBox.textContent = d.key;
+          note.textContent = "Bạn đã nhận Key hôm nay rồi!";
+          copyBtn.disabled = false;
+        } else if (d.code) {
+          codeBox.textContent = d.code;
+          copyBtn.disabled = false;
+        } else {
+          codeBox.textContent = "LỖI TẠO MÃ";
+        }
+      })
+      .catch(() => { codeBox.textContent = "LỖI KẾT NỐI"; });
+
+    copyBtn.onclick = () => {
+      navigator.clipboard.writeText(codeBox.textContent.trim());
+      copyBtn.textContent = "✅ ĐÃ SAO CHÉP";
+      setTimeout(() => copyBtn.textContent = "📋 SAO CHÉP MÃ", 1500);
+    };
+  </script>
+</body>
+</html>
