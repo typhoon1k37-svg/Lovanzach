@@ -1,147 +1,29 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="vi">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>Xác minh thiết bị</title>
-<style>
-  *{box-sizing:border-box;font-family:system-ui,-apple-system,sans-serif}
-  body{margin:0;min-height:100vh;background:#0b0e14;color:#f1f5f9;display:flex;align-items:center;justify-content:center;padding:18px}
-  .card{width:100%;max-width:360px;background:#161b22;border:1px solid #30363d;border-radius:18px;padding:28px 22px;text-align:center;box-shadow:0 12px 32px rgba(0,0,0,.5)}
-  .dot{width:54px;height:54px;border-radius:50%;background:#21262d;border:1px solid #30363d;margin:0 auto 18px;display:flex;align-items:center;justify-content:center;font-size:24px}
-  h2{margin:0 0 8px;font-size:21px;font-weight:700}
-  p{margin:0 0 22px;font-size:14px;color:#9ca3af;line-height:1.45}
-  .btn{width:100%;padding:13px;border:none;border-radius:10px;background:#3b82f6;color:#fff;font-size:15px;font-weight:600;cursor:pointer;transition:.15s}
-  .btn:active{transform:scale(.98);opacity:.9}
-  .btn:disabled{opacity:.5;cursor:not-allowed}
-  input{width:100%;margin:14px 0;padding:13px;border-radius:10px;border:none;background:#fff;color:#111;font-size:15px;text-align:center;font-weight:600;letter-spacing:1px;outline:none}
-  input:disabled{background:#cbd5e1;color:#475569}
-  #msg{margin-top:12px;font-size:13px;min-height:18px;color:#f87171}
-</style>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Đang mở TikTok...</title>
 </head>
-<body>
-<div class="card">
-  <div class="dot" id="ico"></div>
-  <h2>Nhập key để kích hoạt</h2>
-  <p>Nhập key bạn nhận từ người bán để mở thiết bị này.</p>
-  <button class="btn" id="chkBtn" onclick="checkPerm()">Kiểm tra lại quyền</button>
-  <input id="kInp" placeholder="KEY-XXXX-XXXX-XXXX" autocomplete="off">
-  <button class="btn" id="actBtn" onclick="activate()">Kích hoạt</button>
-  <div id="msg"></div>
-</div>
-<script>
-const MAX_FAIL = 10;
-const params = new URLSearchParams(location.search);
-const targetUser = (params.get("k") || params.get("u") || "").replace(/^@/, "").trim();
-const targetUrl = params.get("url") || (targetUser ? "https://www.tiktok.com/@" + encodeURIComponent(targetUser) + "/live" : "https://lovanzach.vercel.app/");
-
-let sec = { f: 0, b: false, u: 0, s: 1 };
-try { sec = Object.assign(sec, JSON.parse(localStorage.getItem("lz_go_sec") || "{}")); } catch(e){}
-
-async function sha256Hex(str){
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
-  return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,"0")).join("");
-}
-function getDid(){
-  let d = localStorage.getItem("lz_device_id");
-  if(!d){ d = "device_" + Math.floor(1e8 + Math.random()*9e8); localStorage.setItem("lz_device_id", d); }
-  return d;
-}
-async function callApi(payload){
-  const origin="lovanzach.net", ts=String(Date.now()), nonce=Math.random().toString(36).slice(2)+ts;
-  const did=getDid(), gpu="webgl";
-  const fp=await sha256Hex(navigator.userAgent+"|"+screen.width+"x"+screen.height+"|"+gpu+"|"+did);
-  const sig=await sha256Hex(origin+"|"+ts+"|"+nonce+"|"+did+"|"+fp+"|"+gpu+"|khoa_bi_mat_lovanzach_net");
-  const r=await fetch("/API/FEED/V1",{
-    method:"POST",
-    headers:{"Content-Type":"application/json","X-Origin":origin,"X-Timestamp":ts,"X-Nonce":nonce,"Device-Id":did,"Req-Fp":fp,"Req-Gpu":gpu,"X-Signature":sig},
-    body:JSON.stringify(payload)
-  });
-  return r.json();
-}
-function saveSec(){
-  try { localStorage.setItem("lz_go_sec", JSON.stringify(sec)); } catch(e){}
-  callApi({ action: "ban_save", sec: sec }).catch(()=>{});
-}
-function applyLockUI(){
-  const inp = document.getElementById("kInp");
-  const act = document.getElementById("actBtn");
-  const chk = document.getElementById("chkBtn");
-  const msg = document.getElementById("msg");
-  if(sec.u && sec.u > Date.now()){
-    const mins = Math.ceil((sec.u - Date.now()) / 60000);
-    inp.disabled = true;
-    act.disabled = true;
-    chk.disabled = true;
-    msg.style.color = "#f87171";
-    msg.innerText = "Quyền truy cập bị chặn! Thử lại sau " + mins + " phút.";
-    return true;
-  }
-  if(sec.u && sec.u <= Date.now()){
-    sec.f = 0; sec.u = 0; sec.b = false; saveSec();
-    inp.disabled = false; act.disabled = false; chk.disabled = false;
-  }
-  if(false){
-    act.disabled = true;
-    chk.disabled = true;
-    msg.style.color = "#f87171";
-    msg.innerText = "Quyền truy cập bị chặn do nhập sai quá nhiều lần";
-    return true;
-  }
-  return false;
-}
-function goTikTok(){
-  document.getElementById("msg").style.color="#4ade80";
-  document.getElementById("msg").innerText="Xác minh thành công! Đang chuyển sang TikTok...";
-  setTimeout(()=>{ location.href = targetUrl; }, 400);
-}
-function checkPerm(){
-  if(applyLockUI()) return false;
-  try{
-    const sk = JSON.parse(localStorage.getItem("lz_vip_key") || "null");
-    if(sk && sk.code && (sk.exp === -1 || sk.exp > Date.now())){
-      goTikTok(); return true;
+<body style="background:#0f172a;color:#fff;font-family:sans-serif;text-align:center;padding-top:40vh">
+  <p>Đang chuyển hướng sang TikTok Live...</p>
+  <script>
+    try {
+      const hash = location.hash.slice(1);
+      if (hash) {
+        const b64 = hash.replace(/-/g, '+').replace(/_/g, '/');
+        const url = atob(b64);
+        if (url.startsWith('http')) {
+          location.replace(url);
+        } else {
+          document.body.innerText = 'Link không hợp lệ!';
+        }
+      } else {
+        document.body.innerText = 'Thiếu mã link!';
+      }
+    } catch (e) {
+      document.body.innerText = 'Lỗi giải mã link!';
     }
-  }catch(e){}
-  document.getElementById("msg").style.color="#fbbf24";
-  document.getElementById("msg").innerText="Thiết bị chưa được kích hoạt hoặc Key đã hết hạn.";
-  return false;
-}
-async function activate(){
-  if(applyLockUI()) return;
-  const k = document.getElementById("kInp").value.trim().toUpperCase();
-  const msg = document.getElementById("msg");
-  if(!k){ msg.style.color="#f87171"; msg.innerText="Vui lòng nhập Key!"; return; }
-  msg.style.color="#93c5fd"; msg.innerText="Đang xác thực...";
-  try{
-    const res = await callApi({action:"login", key:k});
-    if(!res || !res.ok){
-      sec.f += 1;
-      if(sec.f >= MAX_FAIL){ sec.b = false; sec.u = Date.now() + 3600000; sec.s = 1; }
-      saveSec();
-      if(applyLockUI()) return;
-      const left = MAX_FAIL - sec.f;
-      msg.style.color="#f87171";
-      msg.innerText = ((res && res.error) ? res.error : "Key sai hoặc hết hạn!");
-      return;
-    }
-    sec = { f: 0, b: false, u: 0, s: 0 };
-    saveSec();
-    const exp = res.exp === -1 ? -1 : res.exp;
-    localStorage.setItem("lz_vip_key", JSON.stringify({code:res.key, level:res.level, exp:exp}));
-    goTikTok();
-  }catch(e){
-    msg.style.color="#f87171"; msg.innerText="Lỗi mạng, thử lại!";
-  }
-}
-
-// Kiểm tra khóa ngay khi vừa mở trang
-if(!applyLockUI()){
-  try{
-    const sk = JSON.parse(localStorage.getItem("lz_vip_key") || "null");
-    if(sk && sk.code && (sk.exp === -1 || sk.exp > Date.now())) goTikTok();
-  }catch(e){}
-}
-</script>
+  </script>
 </body>
 </html>
