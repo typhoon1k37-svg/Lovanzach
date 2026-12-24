@@ -58,7 +58,7 @@ module.exports = async (req, res) => {
     const ref = String(req.headers["origin"] || req.headers["referer"] || "");
   const isMyWeb = ref.startsWith("https://lovanzach.vercel.app");
   const isReadNotice = bodyObj.action === "fb_proxy" && (!bodyObj.method || bodyObj.method === "GET") && String(bodyObj.path || "").includes("thongbao");
-  const isAdminAction = bodyObj && String(bodyObj.action || "").startsWith("admin_");
+  const isAdminAction = bodyObj && (String(bodyObj.action || "").startsWith("admin_") || bodyObj.action === "admin_forgot_otp" || bodyObj.action === "admin_reset_pass");
   const isWebLogin = isMyWeb && bodyObj && bodyObj.action === "login";
   if (!(isReadNotice && isMyWeb) && !isWebLogin && !isAdminAction && !verifyClient(req, rawBody)) {
       return res.status(403).json({ ok: false, error: "Thiet bi hoac chu ky khong hop le" });
@@ -70,10 +70,55 @@ module.exports = async (req, res) => {
 
     
     if (String(action || "").startsWith("admin_")) {
+
+      // --- QUÊN MẬT KHẨU: GỬI OTP 6 SỐ QUA TELEGRAM ---
+      if (action === "admin_forgot_otp") {
+        const botToken = process.env.ADMIN_BOT_TOKEN || "";
+        const chatId = process.env.ADMIN_CHAT_ID || "";
+        if (!botToken || !chatId) {
+          return res.status(400).json({ ok: false, error: "Chua cai ADMIN_BOT_TOKEN hoac ADMIN_CHAT_ID tren Vercel!" });
+        }
+        const otp = String(Math.floor(100000 + Math.random() * 900000));
+        await fbWrite("config/adminOtp", "PUT", { code: otp, exp: Date.now() + 5 * 60 * 1000 });
+        const msg = `🔐 Mã OTP đặt lại mật khẩu Admin LOVANZACH của bạn là: ${otp}\n(Hết hạn sau 5 phút)`;
+        await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ chat_id: chatId, text: msg })
+        });
+        return res.status(200).json({ ok: true, message: "Da gui ma OTP ve Telegram!" });
+      }
+
+      if (action === "admin_reset_pass") {
+        const otpIn = String(bodyObj.otp || "").trim();
+        const newPass = String(bodyObj.newPass || "").trim();
+        if (!otpIn || newPass.length < 4) {
+          return res.status(400).json({ ok: false, error: "Nhap du OTP va mat khau moi (>= 4 ky tu)!" });
+        }
+        const saved = await fbGet("config/adminOtp");
+        if (!saved || String(saved.code) !== otpIn || Date.now() > Number(saved.exp || 0)) {
+          return res.status(400).json({ ok: false, error: "OTP sai hoac da het han!" });
+        }
+        await fbWrite("config/adminPass", "PUT", newPass);
+        await fetch(`${FB_URL}/config/adminOtp.json?auth=${FB_AUTH}`, { method: "DELETE" });
+        return res.status(200).json({ ok: true });
+      }
+
+      // --- KIỂM TRA MẬT KHẨU ADMIN (ƯU TIÊN FIREBASE, KHÔNG CÓ THÌ DÙNG ADMIN_SECRET) ---
       const adminPass = String(req.headers["x-admin-pass"] || "");
-      const secret = process.env.ADMIN_SECRET || "";
+      const fbPass = await fbGet("config/adminPass");
+      const secret = (fbPass && typeof fbPass === "string") ? fbPass : (process.env.ADMIN_SECRET || "");
       if (!secret || adminPass !== secret) {
-        return res.status(403).json({ ok: false, error: "Sai mat khau Admin hoac chua cai ADMIN_SECRET tren Vercel!" });
+        return res.status(403).json({ ok: false, error: "Sai mat khau Admin!" });
+      }
+
+      if (action === "admin_change_pass") {
+        const newPass = String(bodyObj.newPass || "").trim();
+        if (newPass.length < 4) {
+          return res.status(400).json({ ok: false, error: "Mat khau moi phai >= 4 ky tu!" });
+        }
+        await fbWrite("config/adminPass", "PUT", newPass);
+        return res.status(200).json({ ok: true });
       }
       const fbGet = async (path) => {
         const r = await fetch(`${FB_URL}/${path}.json?auth=${FB_AUTH}`);
