@@ -224,6 +224,21 @@ module.exports = async (req, res) => {
     if (action === "push") { const d = bodyObj.drop; if (!d || typeof d !== "object") return res.status(400).json({ ok: false, error: "Du lieu khong hop le" }); const id = String(d.user || "room_" + Date.now()).replace(/[^a-zA-Z0-9_-]/g, "_"); await fetch(`${FB_URL}/kho_ruong_9941/drops/${id}.json?auth=${FB_AUTH}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d) }); return res.status(200).json({ ok: true }); }
 
   if (action === "login") {
+      const isTele = String(bodyObj.source || '').toLowerCase() === 'tele' || String(req.headers['user-agent'] || '').toLowerCase().includes('python');
+      const statTotalKey = isTele ? 'tele_total' : 'web_total';
+      const statOkKey = isTele ? 'tele_ok' : 'web_ok';
+      const incStat = async (field) => {
+        try {
+          const r = await fetch(`${FB_URL}/stats/${field}.json?auth=${FB_AUTH}`);
+          const cur = r.ok ? Number((await r.json()) || 0) : 0;
+          await fetch(`${FB_URL}/stats/${field}.json?auth=${FB_AUTH}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(cur + 1)
+          });
+        } catch (e) {}
+      };
+      incStat(statTotalKey);
       const ip = getClientIp(req);
       const nowMs = Date.now();
       const rec = LOGIN_ATTEMPTS.get(ip) || { count: 0, lockUntil: 0 };
@@ -284,6 +299,7 @@ module.exports = async (req, res) => {
       }
       const rawTier = String(info.type || info.tier || "").toLowerCase();
       const lv = (Number(info.vipLevel || info.level || 0) >= 2 || rawTier === "vip2" || info.vip2 === true) ? 2 : 1;
+      incStat(statOkKey);
       return res.status(200).json({ ok: true, key: k, level: lv, exp: exp === 0 ? -1 : exp });
     }
 
