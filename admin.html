@@ -40,6 +40,13 @@
     <h2>🔐 Đăng nhập Admin</h2>
     <input id="adminPass" type="password" placeholder="Nhập mật khẩu Admin..." />
     <button onclick="loginAdmin()">Vào bảng quản trị</button>
+    <button class="secondary" onclick="toggleForgot()">Quên mật khẩu? (OTP Tele)</button>
+    <div id="forgotBox" class="hidden" style="margin-top:8px;">
+      <button class="ok" onclick="sendOtp()">Gửi mã OTP về Telegram</button>
+      <input id="otpInput" placeholder="Nhập mã OTP 6 số..." />
+      <input id="resetNewPass" type="password" placeholder="Mật khẩu mới..." />
+      <button onclick="resetPass()">Đặt lại mật khẩu</button>
+    </div>
     <div id="loginMsg" class="status"></div>
   </div>
 
@@ -71,6 +78,10 @@
           <button class="danger" onclick="setWebStatus(false)">⛔ Tạm khóa web</button>
         </div>
         <div id="webMsg" class="status"></div>
+        <h3>🔑 Đổi mật khẩu Admin</h3>
+        <input id="newAdminPass" type="password" placeholder="Nhập mật khẩu Admin mới..." />
+        <button onclick="changeAdminPass()">Lưu mật khẩu mới</button>
+        <div id="passMsg" class="status"></div>
       </div>
 
       <!-- TAB 2: Quản lý Key -->
@@ -274,6 +285,34 @@
       const data = await callAdmin({ action: 'admin_unban_devices', ids });
       document.getElementById('banMsg').innerText = data.ok ? `✅ Đã mở khóa ${ids.length} thiết bị!` : (data.error || 'Lỗi mở khóa');
       if (data.ok) loadDashboard();
+    }
+
+    
+    function toggleForgot() {
+      document.getElementById('forgotBox').classList.toggle('hidden');
+    }
+    async function sendOtp() {
+      const data = await callAdmin({ action: 'admin_forgot_otp' });
+      document.getElementById('loginMsg').innerText = data.ok ? '✅ Đã gửi OTP về Telegram!' : (data.error || 'Lỗi gửi OTP');
+    }
+    async function resetPass() {
+      const otp = document.getElementById('otpInput').value.trim();
+      const newPass = document.getElementById('resetNewPass').value.trim();
+      const data = await callAdmin({ action: 'admin_reset_pass', otp, newPass });
+      document.getElementById('loginMsg').innerText = data.ok ? '✅ Đặt lại mật khẩu thành công! Đăng nhập lại nhé.' : (data.error || 'Lỗi đặt lại MK');
+      if (data.ok) document.getElementById('forgotBox').classList.add('hidden');
+    }
+    async function changeAdminPass() {
+      const newPass = document.getElementById('newAdminPass').value.trim();
+      const data = await callAdmin({ action: 'admin_change_pass', newPass });
+      if (data.ok) {
+        pass = newPass;
+        sessionStorage.setItem('lz_admin_pass', newPass);
+        document.getElementById('newAdminPass').value = '';
+        document.getElementById('passMsg').innerText = '✅ Đã đổi mật khẩu Admin!';
+      } else {
+        document.getElementById('passMsg').innerText = data.error || 'Lỗi đổi mật khẩu';
+      }
     }
 
     if (pass) loginAdmin();
