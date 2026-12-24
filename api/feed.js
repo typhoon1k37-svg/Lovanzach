@@ -58,14 +58,114 @@ module.exports = async (req, res) => {
     const ref = String(req.headers["origin"] || req.headers["referer"] || "");
   const isMyWeb = ref.startsWith("https://lovanzach.vercel.app");
   const isReadNotice = bodyObj.action === "fb_proxy" && (!bodyObj.method || bodyObj.method === "GET") && String(bodyObj.path || "").includes("thongbao");
+  const isAdminAction = bodyObj && String(bodyObj.action || "").startsWith("admin_");
   const isWebLogin = isMyWeb && bodyObj && bodyObj.action === "login";
-  if (!(isReadNotice && isMyWeb) && !isWebLogin && !verifyClient(req, rawBody)) {
+  if (!(isReadNotice && isMyWeb) && !isWebLogin && !isAdminAction && !verifyClient(req, rawBody)) {
       return res.status(403).json({ ok: false, error: "Thiet bi hoac chu ky khong hop le" });
     }
 
     const deviceId = String(req.headers["device-id"] || "");
     const nonce = String(req.headers["x-nonce"] || "");
     const action = bodyObj.action || "drops";
+
+    
+    if (String(action || "").startsWith("admin_")) {
+      const adminPass = String(req.headers["x-admin-pass"] || "");
+      const secret = process.env.ADMIN_SECRET || "";
+      if (!secret || adminPass !== secret) {
+        return res.status(403).json({ ok: false, error: "Sai mat khau Admin hoac chua cai ADMIN_SECRET tren Vercel!" });
+      }
+      const fbGet = async (path) => {
+        const r = await fetch(`${FB_URL}/${path}.json?auth=${FB_AUTH}`);
+        return r.ok ? r.json() : null;
+      };
+      const fbWrite = async (path, method, body) => {
+        return fetch(`${FB_URL}/${path}.json?auth=${FB_AUTH}`, {
+          method,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body)
+        });
+      };
+
+      if (action === "admin_dashboard") {
+        const [keys, notice, webCfg, stats, ipBans, devBans] = await Promise.all([
+          fbGet("keys"),
+          fbGet("thongbao"),
+          fbGet("config/webOpen"),
+          fbGet("stats"),
+          fbGet("bans/ip"),
+          fbGet("bans/device")
+        ]);
+        return res.status(200).json({
+          ok: true,
+          keys: keys || {},
+          notice: notice || {},
+          webOpen: webCfg !== false,
+          stats: stats || {},
+          ipBans: ipBans || {},
+          devBans: devBans || {}
+        });
+      }
+
+      if (action === "admin_set_notice") {
+        await fbWrite("thongbao", "PUT", {
+          text: String(bodyObj.text || ""),
+          enabled: bodyObj.enabled !== false,
+          updatedAt: Date.now()
+        });
+        return res.status(200).json({ ok: true });
+      }
+
+      if (action === "admin_set_web") {
+        await fbWrite("config/webOpen", "PUT", bodyObj.open !== false);
+        return res.status(200).json({ ok: true });
+      }
+
+      if (action === "admin_create_key") {
+        const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        const rand = (n) => Array.from({ length: n }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
+        const pfx = String(bodyObj.prefix || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+        const key = `${pfx || rand(4)}-${rand(4)}-${rand(4)}-${rand(4)}`;
+        const minutes = Number(bodyObj.minutes || 0);
+        const max = Math.max(1, Number(bodyObj.max || 1));
+        const level = Number(bodyObj.level || 1) === 2 ? 2 : 1;
+        await fbWrite(`keys/${key}`, "PUT", {
+          active: true,
+          level,
+          max,
+          duration: minutes > 0 ? minutes * 60000 : 0,
+          expiresAt: 0,
+          devices: [],
+          createdBy: "ADMIN",
+          createdAt: Date.now()
+        });
+        return res.status(200).json({ ok: true, key });
+      }
+
+      if (action === "admin_delete_key") {
+        const k = String(bodyObj.key || "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+        if (!k) return res.status(400).json({ ok: false, error: "Thieu key" });
+        await fetch(`${FB_URL}/keys/${k}.json?auth=${FB_AUTH}`, { method: "DELETE" });
+        return res.status(200).json({ ok: true });
+      }
+
+      if (action === "admin_unban_ip") {
+        const ipKey = String(bodyObj.ipKey || "").replace(/[^0-9a-zA-Z_:-]/g, "");
+        if (ipKey) await fetch(`${FB_URL}/bans/ip/${ipKey}.json?auth=${FB_AUTH}`, { method: "DELETE" });
+        return res.status(200).json({ ok: true });
+      }
+
+      if (action === "admin_unban_devices") {
+        const ids = Array.isArray(bodyObj.ids) ? bodyObj.ids : [];
+        await Promise.all(ids.map((id) => {
+          const cleanId = String(id || "").replace(/[^0-9a-zA-Z_:-]/g, "");
+          return cleanId ? fetch(`${FB_URL}/bans/device/${cleanId}.json?auth=${FB_AUTH}`, { method: "DELETE" }) : null;
+        }));
+        return res.status(200).json({ ok: true });
+      }
+
+      return res.status(400).json({ ok: false, error: "Action admin khong hop le" });
+    }
 
     if (action === "push") { const d = bodyObj.drop; if (!d || typeof d !== "object") return res.status(400).json({ ok: false, error: "Du lieu khong hop le" }); const id = String(d.user || "room_" + Date.now()).replace(/[^a-zA-Z0-9_-]/g, "_"); await fetch(`${FB_URL}/kho_ruong_9941/drops/${id}.json?auth=${FB_AUTH}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d) }); return res.status(200).json({ ok: true }); }
 
