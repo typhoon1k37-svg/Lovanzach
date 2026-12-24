@@ -1,3 +1,9 @@
+const LOGIN_ATTEMPTS = new Map();
+const MAX_LOGIN_FAIL = 10;
+const LOCK_TIME_MS = 60 * 60 * 1000;
+function getClientIp(req) {
+  return String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown').split(',')[0].trim();
+}
 const crypto = require("crypto");
 
 const FB_URL = "https://lovanzach-default-rtdb.firebaseio.com";
@@ -64,12 +70,30 @@ module.exports = async (req, res) => {
     if (action === "push") { const d = bodyObj.drop; if (!d || typeof d !== "object") return res.status(400).json({ ok: false, error: "Du lieu khong hop le" }); const id = String(d.user || "room_" + Date.now()).replace(/[^a-zA-Z0-9_-]/g, "_"); await fetch(`${FB_URL}/kho_ruong_9941/drops/${id}.json?auth=${FB_AUTH}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d) }); return res.status(200).json({ ok: true }); }
 
   if (action === "login") {
+      const ip = getClientIp(req);
+      const nowMs = Date.now();
+      const rec = LOGIN_ATTEMPTS.get(ip) || { count: 0, lockUntil: 0 };
+      if (rec.lockUntil > nowMs) {
+        const left = Math.ceil((rec.lockUntil - nowMs) / 60000);
+        return res.status(429).json({ ok: false, error: `IP bi khoa spam! Thu lai sau ${left} phut.` });
+      }
+      const markFail = (msg) => {
+        rec.count += 1;
+        if (rec.count >= MAX_LOGIN_FAIL) {
+          rec.lockUntil = nowMs + LOCK_TIME_MS;
+          rec.count = 0;
+          LOGIN_ATTEMPTS.set(ip, rec);
+          return res.status(429).json({ ok: false, error: "Spam qua 10 lan! IP bi khoa 1 gio." });
+        }
+        LOGIN_ATTEMPTS.set(ip, rec);
+        return res.status(200).json({ ok: false, error: `${msg} (Lan ${rec.count}/10)` });
+      };
       const k = String(bodyObj.key || "").trim().toUpperCase().replace(/[^A-Z0-9-]/g, "");
-      if (!k) return res.status(200).json({ ok: false, error: "Nhap Key truoc da!" });
+      if (!k) return markFail("Nhap Key truoc da!");
       const kr = await fetch(`${FB_URL}/keys/${k}.json?auth=${FB_AUTH}`);
       const info = await kr.json();
       if (!info || info.error || info.active === false) {
-        return res.status(200).json({ ok: false, error: "Key sai hoac bi khoa!" });
+        return markFail("Key sai hoac bi khoa!");
       }
       const now = Date.now();
       const maxDev = Number(info.max || 1);
@@ -78,7 +102,7 @@ module.exports = async (req, res) => {
       if (exp === 0 && dur > 0) exp = now + dur;
       else if (exp === 0 && dur === 0) exp = 0;
       if (exp !== 0 && now >= exp) {
-        return res.status(200).json({ ok: false, error: "Key da het han su dung!" });
+        return markFail("Key da het han su dung!");
       }
       let devs = Array.isArray(info.devices) ? [...info.devices] : (info.devices ? Object.values(info.devices) : []);
       if (!devs.includes(deviceId)) {
