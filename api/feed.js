@@ -223,7 +223,18 @@ module.exports = async (req, res) => {
 
     if (action === "push") { const d = bodyObj.drop; if (!d || typeof d !== "object") return res.status(400).json({ ok: false, error: "Du lieu khong hop le" }); const id = String(d.user || "room_" + Date.now()).replace(/[^a-zA-Z0-9_-]/g, "_"); await fetch(`${FB_URL}/kho_ruong_9941/drops/${id}.json?auth=${FB_AUTH}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d) }); return res.status(200).json({ ok: true }); }
 
-  if (action === "login") {
+  if (action === "report_lock") {
+      const devKey = String(req.headers["x-lz-did"] || deviceId || "unknown").replace(/[^0-9a-zA-Z_-]/g, "_");
+      const nowMs = Date.now();
+      const until = nowMs + 15 * 60 * 1000;
+      await fetch(`${FB_URL}/bans/device/${devKey}.json?auth=${FB_AUTH}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ lastIp: ip, opens: 5, lockCount: 1, type: "Tạm 15p (Web)", until })
+      }).catch(() => {});
+      return res.status(200).json({ ok: true });
+    }
+    if (action === "login") {
       const isTele = String(bodyObj.source || '').toLowerCase() === 'tele' || String(req.headers['user-agent'] || '').toLowerCase().includes('python');
       const statTotalKey = isTele ? 'tele_total' : 'web_total';
       const statOkKey = isTele ? 'tele_ok' : 'web_ok';
