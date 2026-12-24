@@ -387,6 +387,6 @@ module.exports = async (req, res) => {
   const enc = xorEncode(JSON.stringify(clean), nonce);
     return res.status(200).json({ ok: true, enc, vipLv });
   } catch (e) {
-    return res.status(500).json({ ok: false, error: "Loi may chu" });
+    return res.status(500).json({ ok: false, error: "Loi may chu: " + (e && e.message ? e.message : String(e)) });
   }
 };
