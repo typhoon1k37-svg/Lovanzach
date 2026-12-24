@@ -222,29 +222,50 @@
     };
 
     activateBtn.onclick = () => {
-      if (registerClickAndCheckLock()) return;
-      const k = keyInput.value.trim();
-      if (!k) {
-        statusEl.className = 'status';
-        statusEl.innerText = `Vui lòng nhập key! (Lần thử ${localStorage.getItem(K_CLICKS)}/${MAX_CLICKS})`;
-        return;
-      }
-      const VALID_KEYS = ['KEY-1234-ABCD', 'KEY-5678-EFGH'];
-  if (!VALID_KEYS.includes(k)) {
+  const now = Date.now();
+  const lockUntil = Number(localStorage.getItem('lz_lock_until') || 0);
+  if (lockUntil > now) {
+    const leftMin = Math.ceil((lockUntil - now) / 60000);
     statusEl.className = 'status';
-    statusEl.innerText = 'Key không hợp lệ hoặc đã hết hạn!';
+    statusEl.innerText = `Bạn bị khóa spam! Thử lại sau ${leftMin} phút.`;
     return;
   }
+
+  let tries = Number(localStorage.getItem('lz_spam_tries') || 0) + 1;
+  localStorage.setItem('lz_spam_tries', String(tries));
+
+  const k = keyInput.value.trim();
+  const VALID_KEYS = ['KEY-1234-ABCD', 'KEY-5678-EFGH'];
+
+  if (!k || !VALID_KEYS.includes(k)) {
+    if (tries >= 10) {
+      localStorage.setItem('lz_lock_until', String(now + 60 * 60 * 1000));
+      localStorage.setItem('lz_spam_tries', '0');
+      statusEl.className = 'status';
+      statusEl.innerText = 'Đã spam 10 lần! Thiết bị bị khóa 1 giờ.';
+      return;
+    }
+    statusEl.className = 'status';
+    statusEl.innerText = !k
+      ? `Vui lòng nhập key! (Lần ${tries}/10)`
+      : `Key không hợp lệ hoặc đã hết hạn! (Lần ${tries}/10)`;
+    return;
+  }
+
+  // Nhập đúng key thì reset bộ đếm
+  localStorage.setItem('lz_spam_tries', '0');
+  localStorage.removeItem('lz_lock_until');
   localStorage.setItem(K_SAVED_KEY, k);
-      if (!targetUrl) {
-        statusEl.className = 'status ok';
-        statusEl.innerText = 'Đã lưu key! Mở từ link Telegram để vào Live.';
-        return;
-      }
-      statusEl.className = 'status ok';
-      statusEl.innerText = 'Đã kích hoạt! Đang chuyển hướng...';
-      location.replace(targetUrl);
-    };
+
+  if (!targetUrl) {
+    statusEl.className = 'status ok';
+    statusEl.innerText = 'Đã lưu key! Mở từ link Telegram để vào Live.';
+    return;
+  }
+  statusEl.className = 'status ok';
+  statusEl.innerText = 'Đã kích hoạt! Đang chuyển hướng...';
+  location.replace(targetUrl);
+};
   </script>
 </body>
 </html>
