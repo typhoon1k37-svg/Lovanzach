@@ -197,15 +197,23 @@ module.exports = async (req, res) => {
 
       if (action === "admin_unban_ip") {
         const ipKey = String(bodyObj.ipKey || "").replace(/[^0-9a-zA-Z_:-]/g, "");
-        if (ipKey) await fetch(`${FB_URL}/bans/ip/${ipKey}.json?auth=${FB_AUTH}`, { method: "DELETE" });
+        if (ipKey) {
+          await fetch(`${FB_URL}/bans/ip/${ipKey}.json?auth=${FB_AUTH}`, { method: "DELETE" });
+          const rawIp = ipKey.replace(/_/g, ".");
+          LOGIN_ATTEMPTS.delete(rawIp);
+          LOGIN_ATTEMPTS.delete(ipKey);
+        }
         return res.status(200).json({ ok: true });
       }
 
       if (action === "admin_unban_devices") {
         const ids = Array.isArray(bodyObj.ids) ? bodyObj.ids : [];
-        await Promise.all(ids.map((id) => {
+        await Promise.all(ids.map(async (id) => {
           const cleanId = String(id || "").replace(/[^0-9a-zA-Z_:-]/g, "");
-          return cleanId ? fetch(`${FB_URL}/bans/device/${cleanId}.json?auth=${FB_AUTH}`, { method: "DELETE" }) : null;
+          if (!cleanId) return;
+          const info = await fbGet(`bans/device/${cleanId}`);
+          if (info && info.lastIp) LOGIN_ATTEMPTS.delete(String(info.lastIp));
+          await fetch(`${FB_URL}/bans/device/${cleanId}.json?auth=${FB_AUTH}`, { method: "DELETE" });
         }));
         return res.status(200).json({ ok: true });
       }
