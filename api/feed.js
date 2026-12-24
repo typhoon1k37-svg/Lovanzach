@@ -229,6 +229,18 @@ module.exports = async (req, res) => {
           rec.lockUntil = nowMs + LOCK_TIME_MS;
           rec.count = 0;
           LOGIN_ATTEMPTS.set(ip, rec);
+          const ipKey = ip.replace(/[^0-9a-zA-Z_-]/g, '_');
+          const devKey = String(deviceId || 'unknown').replace(/[^0-9a-zA-Z_-]/g, '_');
+          fetch(`${FB_URL}/bans/ip/${ipKey}.json?auth=${FB_AUTH}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ type: 'Tự động', reason: 'Spam nhập key 10 lần', at: nowMs, until: rec.lockUntil })
+          }).catch(() => {});
+          fetch(`${FB_URL}/bans/device/${devKey}.json?auth=${FB_AUTH}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ lastIp: ip, opens: 10, lockCount: 1, type: 'Tạm tự động', until: rec.lockUntil })
+          }).catch(() => {});
           return res.status(429).json({ ok: false, error: "Spam qua 10 lan! IP bi khoa 1 gio." });
         }
         LOGIN_ATTEMPTS.set(ip, rec);
