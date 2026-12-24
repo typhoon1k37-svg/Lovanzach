@@ -229,7 +229,13 @@
         statusEl.innerText = `Vui lòng nhập key! (Lần thử ${localStorage.getItem(K_CLICKS)}/${MAX_CLICKS})`;
         return;
       }
-      localStorage.setItem(K_SAVED_KEY, k);
+      const VALID_KEYS = ['KEY-1234-ABCD', 'KEY-5678-EFGH'];
+  if (!VALID_KEYS.includes(k)) {
+    statusEl.className = 'status';
+    statusEl.innerText = 'Key không hợp lệ hoặc đã hết hạn!';
+    return;
+  }
+  localStorage.setItem(K_SAVED_KEY, k);
       if (!targetUrl) {
         statusEl.className = 'status ok';
         statusEl.innerText = 'Đã lưu key! Mở từ link Telegram để vào Live.';
