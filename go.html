@@ -221,7 +221,7 @@
       location.replace(targetUrl);
     };
 
-    activateBtn.onclick = () => {
+    activateBtn.onclick = async () => {
   const now = Date.now();
   const lockUntil = Number(localStorage.getItem('lz_lock_until') || 0);
   if (lockUntil > now) {
@@ -234,10 +234,8 @@
   let tries = Number(localStorage.getItem('lz_spam_tries') || 0) + 1;
   localStorage.setItem('lz_spam_tries', String(tries));
 
-  const k = keyInput.value.trim();
-  const VALID_KEYS = ['KEY-1234-ABCD', 'KEY-5678-EFGH'];
-
-  if (!k || !VALID_KEYS.includes(k)) {
+  const k = keyInput.value.trim().toUpperCase();
+  if (!k) {
     if (tries >= 10) {
       localStorage.setItem('lz_lock_until', String(now + 60 * 60 * 1000));
       localStorage.setItem('lz_spam_tries', '0');
@@ -246,25 +244,60 @@
       return;
     }
     statusEl.className = 'status';
-    statusEl.innerText = !k
-      ? `Vui lòng nhập key! (Lần ${tries}/10)`
-      : `Key không hợp lệ hoặc đã hết hạn! (Lần ${tries}/10)`;
+    statusEl.innerText = `Vui lòng nhập key! (Lần ${tries}/10)`;
     return;
   }
 
-  // Nhập đúng key thì reset bộ đếm
-  localStorage.setItem('lz_spam_tries', '0');
-  localStorage.removeItem('lz_lock_until');
-  localStorage.setItem(K_SAVED_KEY, k);
+  let devId = localStorage.getItem('lz_device_id');
+  if (!devId) {
+    devId = 'web_' + Math.random().toString(36).slice(2, 12);
+    localStorage.setItem('lz_device_id', devId);
+  }
 
-  if (!targetUrl) {
+  statusEl.className = 'status';
+  statusEl.innerText = 'Đang kiểm tra key...';
+
+  try {
+    const res = await fetch('/api/feed', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'device-id': devId
+      },
+      body: JSON.stringify({ action: 'login', key: k })
+    });
+    const data = await res.json();
+
+    if (!data || !data.ok) {
+      if (tries >= 10) {
+        localStorage.setItem('lz_lock_until', String(now + 60 * 60 * 1000));
+        localStorage.setItem('lz_spam_tries', '0');
+        statusEl.className = 'status';
+        statusEl.innerText = 'Đã spam 10 lần! Thiết bị bị khóa 1 giờ.';
+        return;
+      }
+      statusEl.className = 'status';
+      statusEl.innerText = `${(data && data.error) || 'Key không hợp lệ hoặc đã hết hạn!'} (Lần ${tries}/10)`;
+      return;
+    }
+
+    // Key hợp lệ -> reset bộ đếm spam
+    localStorage.setItem('lz_spam_tries', '0');
+    localStorage.removeItem('lz_lock_until');
+    localStorage.setItem(K_SAVED_KEY, data.key || k);
+
+    if (!targetUrl) {
+      statusEl.className = 'status ok';
+      statusEl.innerText = 'Đã lưu key! Mở từ link Telegram để vào Live.';
+      return;
+    }
     statusEl.className = 'status ok';
-    statusEl.innerText = 'Đã lưu key! Mở từ link Telegram để vào Live.';
-    return;
+    statusEl.innerText = 'Đã kích hoạt! Đang chuyển hướng...';
+    location.replace(targetUrl);
+  } catch (e) {
+    statusEl.className = 'status';
+    statusEl.innerText = 'Lỗi kết nối máy chủ kiểm tra key!';
   }
-  statusEl.className = 'status ok';
-  statusEl.innerText = 'Đã kích hoạt! Đang chuyển hướng...';
-  location.replace(targetUrl);
 };
   </script>
 </body>
