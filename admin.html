@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Panel - LOVANZACH</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #0b1120; color: #e2e8f0; padding: 12px; }
+    .card { max-width: 900px; margin: 0 auto 12px; background: #1e293b; border-radius: 12px; padding: 14px; border: 1px solid #334155; }
+    h2 { margin: 0 0 10px; font-size: 16px; color: #38bdf8; }
+    h3 { margin: 12px 0 8px; font-size: 14px; color: #fbbf24; }
+    input, select, textarea, button { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #475569; margin-bottom: 8px; font-size: 14px; }
+    input, select, textarea { background: #0f172a; color: #fff; }
+    button { background: #2563eb; color: #fff; border: none; font-weight: 600; cursor: pointer; }
+    button.danger { background: #dc2626; }
+    button.ok { background: #16a34a; }
+    button.secondary { background: #475569; }
+    .row { display: flex; gap: 8px; }
+    .row > * { flex: 1; }
+    .tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 10px; }
+    .tab-btn { width: auto; white-space: nowrap; background: #0f172a; border: 1px solid #334155; padding: 8px 12px; font-size: 13px; margin: 0; }
+    .tab-btn.active { background: #2563eb; border-color: #3b82f6; }
+    .stat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 10px; }
+    .stat-box { background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 10px; text-align: center; }
+    .stat-num { font-size: 20px; font-weight: 700; color: #4ade80; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; background: #0f172a; }
+    th, td { border: 1px solid #334155; padding: 7px 8px; text-align: left; white-space: nowrap; }
+    th { background: #1e293b; color: #94a3b8; }
+    .key-item { background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 10px; margin-bottom: 8px; font-size: 13px; }
+    .key-code { font-weight: 700; color: #4ade80; font-size: 14px; }
+    .status { font-size: 13px; color: #fbbf24; margin-top: 4px; }
+    .hidden { display: none; }
+    input[type="checkbox"] { width: auto; margin: 0; }
+  </style>
+</head>
+<body>
+  <div id="loginBox" class="card" style="max-width:420px;margin-top:40px;">
+    <h2>🔐 Đăng nhập Admin</h2>
+    <input id="adminPass" type="password" placeholder="Nhập mật khẩu Admin..." />
+    <button onclick="loginAdmin()">Vào bảng quản trị</button>
+    <div id="loginMsg" class="status"></div>
+  </div>
+
+  <div id="panel" class="hidden">
+    <div class="card">
+      <div class="tabs">
+        <button class="tab-btn active" onclick="showTab('tabControl', this)">📢 TB & Mở web</button>
+        <button class="tab-btn" onclick="showTab('tabKeys', this)">🔑 Key</button>
+        <button class="tab-btn" onclick="showTab('tabStats', this)">📊 Lượt nhập</button>
+        <button class="tab-btn" onclick="showTab('tabBans', this)">🛡️ Chặn IP / Máy</button>
+      </div>
+
+      <!-- TAB 1: Điều khiển TB web & Mở web -->
+      <div id="tabControl">
+        <h2>📢 Điều khiển thông báo Web</h2>
+        <textarea id="noticeText" rows="3" placeholder="Nhập nội dung thông báo hiện trên web..."></textarea>
+        <div class="row">
+          <select id="noticeOn">
+            <option value="true">Hiện thông báo</option>
+            <option value="false">Ẩn thông báo</option>
+          </select>
+          <button class="ok" onclick="saveNotice()">Lưu thông báo</button>
+        </div>
+        <div id="noticeMsg" class="status"></div>
+
+        <h3>🌐 Trạng thái Mở / Khóa Web</h3>
+        <div class="row">
+          <button class="ok" onclick="setWebStatus(true)">✅ Mở web</button>
+          <button class="danger" onclick="setWebStatus(false)">⛔ Tạm khóa web</button>
+        </div>
+        <div id="webMsg" class="status"></div>
+      </div>
+
+      <!-- TAB 2: Quản lý Key -->
+      <div id="tabKeys" class="hidden">
+        <h2>➕ Tạo Key nhanh</h2>
+        <div class="row">
+          <input id="prefix" placeholder="Tiền tố (VD: LVZL)" maxlength="6" />
+          <input id="durationMin" type="number" placeholder="Phút (0=VV)" value="60" />
+        </div>
+        <div class="row">
+          <input id="maxDev" type="number" placeholder="Số máy" value="1" />
+          <select id="vipLevel">
+            <option value="1">VIP 1</option>
+            <option value="2">VIP 2</option>
+          </select>
+        </div>
+        <button onclick="createKey()">Tạo Key</button>
+        <div id="createMsg" class="status"></div>
+
+        <h3>📋 Danh sách Key</h3>
+        <button class="secondary" onclick="loadDashboard()">🔄 Tải lại</button>
+        <div id="keysList" style="margin-top:8px;"></div>
+      </div>
+
+      <!-- TAB 3: Thống kê lượt nhập key (Web + Tele) -->
+      <div id="tabStats" class="hidden">
+        <h2>📊 Số lần nhập key (Web + Tele)</h2>
+        <div class="stat-grid">
+          <div class="stat-box"><div id="stWebTotal" class="stat-num">0</div><div>Web - Tổng lượt</div></div>
+          <div class="stat-box"><div id="stWebOk" class="stat-num">0</div><div>Web - Thành công</div></div>
+          <div class="stat-box"><div id="stTeleTotal" class="stat-num">0</div><div>Tele - Tổng lượt</div></div>
+          <div class="stat-box"><div id="stTeleOk" class="stat-num">0</div><div>Tele - Thành công</div></div>
+        </div>
+        <button class="secondary" onclick="loadDashboard()">🔄 Làm mới số liệu</button>
+      </div>
+
+      <!-- TAB 4: IP đang bị chặn & Thiết bị đang bị khóa (như ảnh) -->
+      <div id="tabBans" class="hidden">
+        <h2>🛡️ IP đang bị chặn</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>IP</th><th>Kiểu</th><th>Lý do</th><th>Chặn lúc</th><th>Hết chặn</th><th></th></tr>
+            </thead>
+            <tbody id="ipBanBody"></tbody>
+          </table>
+        </div>
+
+        <h3>Thiết bị đang bị khóa (chưa có key)</h3>
+        <div class="row" style="margin-bottom:8px;">
+          <button class="ok" onclick="unbanSelectedDevices()">Mở khóa thiết bị đã chọn</button>
+          <button class="secondary" onclick="loadDashboard()">🔄 Tải lại</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th></th><th>Mã máy</th><th>IP gần nhất</th><th>Lượt mở</th><th>Số lần khóa</th><th>Kiểu khóa</th><th>Hết khóa lúc</th></tr>
+            </thead>
+            <tbody id="devBanBody"></tbody>
+          </table>
+        </div>
+        <div id="banMsg" class="status"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API = '/api/feed';
+    let pass = sessionStorage.getItem('lz_admin_pass') || '';
+
+    function showTab(id, btn) {
+      ['tabControl', 'tabKeys', 'tabStats', 'tabBans'].forEach(t => document.getElementById(t).classList.add('hidden'));
+      document.getElementById(id).classList.remove('hidden');
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+    }
+
+    async function callAdmin(payload) {
+      const res = await fetch(API, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-admin-pass': pass },
+        body: JSON.stringify(payload)
+      });
+      return res.json();
+    }
+
+    function fmtTime(ts) {
+      if (!ts) return '-';
+      const d = new Date(Number(ts));
+      return isNaN(d.getTime()) ? String(ts) : d.toLocaleString('vi-VN');
+    }
+
+    async function loginAdmin() {
+      pass = document.getElementById('adminPass').value.trim();
+      if (!pass) return;
+      const data = await callAdmin({ action: 'admin_dashboard' });
+      if (!data.ok) {
+        document.getElementById('loginMsg').innerText = data.error || 'Sai mật khẩu Admin!';
+        return;
+      }
+      sessionStorage.setItem('lz_admin_pass', pass);
+      document.getElementById('loginBox').classList.add('hidden');
+      document.getElementById('panel').classList.remove('hidden');
+      renderAll(data);
+    }
+
+    async function loadDashboard() {
+      const data = await callAdmin({ action: 'admin_dashboard' });
+      if (data.ok) renderAll(data);
+    }
+
+    function renderAll(data) {
+      // TB & Web
+      const notice = data.notice || {};
+      document.getElementById('noticeText').value = notice.text || '';
+      document.getElementById('noticeOn').value = String(notice.enabled !== false);
+      document.getElementById('webMsg').innerText = data.webOpen === false ? 'Trạng thái hiện tại: ⛔ Đang khóa web' : 'Trạng thái hiện tại: ✅ Đang mở web';
+
+      // Stats
+      const st = data.stats || {};
+      document.getElementById('stWebTotal').innerText = st.web_total || 0;
+      document.getElementById('stWebOk').innerText = st.web_ok || 0;
+      document.getElementById('stTeleTotal').innerText = st.tele_total || 0;
+      document.getElementById('stTeleOk').innerText = st.tele_ok || 0;
+
+      // Keys
+      const kEl = document.getElementById('keysList');
+      const kEntries = Object.entries(data.keys || {});
+      kEl.innerHTML = kEntries.length ? kEntries.map(([k, v]) => {
+        const devs = Array.isArray(v.devices) ? v.devices.length : 0;
+        return `<div class="key-item">
+          <div class="key-code">${k}</div>
+          <div>VIP ${v.level || 1} • Máy: ${devs}/${v.max || 1} • ${v.active === false ? 'Đã khóa' : 'Hoạt động'}</div>
+          <button class="danger" style="margin-top:6px;padding:6px;" onclick="deleteKey('${k}')">Xóa key</button>
+        </div>`;
+      }).join('') : 'Chưa có key nào.';
+
+      // IP Bans
+      const ipBody = document.getElementById('ipBanBody');
+      const ipEntries = Object.entries(data.ipBans || {});
+      ipBody.innerHTML = ipEntries.length ? ipEntries.map(([ip, v]) => `<tr>
+        <td>${ip.replace(/_/g, '.')}</td>
+        <td>${v.type || 'Tự động'}</td>
+        <td>${v.reason || 'Spam nhập key'}</td>
+        <td>${fmtTime(v.at)}</td>
+        <td>${fmtTime(v.until)}</td>
+        <td><button class="ok" style="padding:4px 8px;margin:0;" onclick="unbanIp('${ip}')">Gỡ</button></td>
+      </tr>`).join('') : '<tr><td colspan="6">Không có IP nào bị chặn.</td></tr>';
+
+      // Device Bans
+      const devBody = document.getElementById('devBanBody');
+      const devEntries = Object.entries(data.devBans || {});
+      devBody.innerHTML = devEntries.length ? devEntries.map(([id, v]) => `<tr>
+        <td><input type="checkbox" class="devCheck" value="${id}" /></td>
+        <td>${id}</td>
+        <td>${v.lastIp || '-'}</td>
+        <td>${v.opens || 0}</td>
+        <td>${v.lockCount || 1}</td>
+        <td>${v.type || 'Tạm tự động'}</td>
+        <td>${fmtTime(v.until)}</td>
+      </tr>`).join('') : '<tr><td colspan="7">Không có thiết bị nào bị khóa.</td></tr>';
+    }
+
+    async function saveNotice() {
+      const text = document.getElementById('noticeText').value.trim();
+      const enabled = document.getElementById('noticeOn').value === 'true';
+      const data = await callAdmin({ action: 'admin_set_notice', text, enabled });
+      document.getElementById('noticeMsg').innerText = data.ok ? '✅ Đã lưu thông báo web!' : (data.error || 'Lỗi lưu thông báo');
+    }
+
+    async function setWebStatus(open) {
+      const data = await callAdmin({ action: 'admin_set_web', open });
+      document.getElementById('webMsg').innerText = data.ok ? (open ? '✅ Đã mở web!' : '⛔ Đã tạm khóa web!') : (data.error || 'Lỗi cập nhật');
+    }
+
+    async function createKey() {
+      const prefix = document.getElementById('prefix').value.trim().toUpperCase();
+      const minutes = Number(document.getElementById('durationMin').value || 0);
+      const max = Number(document.getElementById('maxDev').value || 1);
+      const level = Number(document.getElementById('vipLevel').value || 1);
+      const data = await callAdmin({ action: 'admin_create_key', prefix, minutes, max, level });
+      document.getElementById('createMsg').innerText = data.ok ? ('✅ Đã tạo: ' + data.key) : (data.error || 'Lỗi tạo key');
+      if (data.ok) loadDashboard();
+    }
+
+    async function deleteKey(key) {
+      if (!confirm('Xóa key ' + key + '?')) return;
+      const data = await callAdmin({ action: 'admin_delete_key', key });
+      if (data.ok) loadDashboard();
+    }
+
+    async function unbanIp(ipKey) {
+      const data = await callAdmin({ action: 'admin_unban_ip', ipKey });
+      document.getElementById('banMsg').innerText = data.ok ? '✅ Đã gỡ chặn IP!' : (data.error || 'Lỗi gỡ IP');
+      if (data.ok) loadDashboard();
+    }
+
+    async function unbanSelectedDevices() {
+      const ids = Array.from(document.querySelectorAll('.devCheck:checked')).map(c => c.value);
+      if (!ids.length) { document.getElementById('banMsg').innerText = 'Hãy chọn ít nhất 1 thiết bị!'; return; }
+      const data = await callAdmin({ action: 'admin_unban_devices', ids });
+      document.getElementById('banMsg').innerText = data.ok ? `✅ Đã mở khóa ${ids.length} thiết bị!` : (data.error || 'Lỗi mở khóa');
+      if (data.ok) loadDashboard();
+    }
+
+    if (pass) loginAdmin();
+  </script>
+</body>
+</html>
