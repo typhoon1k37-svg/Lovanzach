@@ -52,7 +52,8 @@ module.exports = async (req, res) => {
     const ref = String(req.headers["origin"] || req.headers["referer"] || "");
   const isMyWeb = ref.startsWith("https://lovanzach.vercel.app");
   const isReadNotice = bodyObj.action === "fb_proxy" && (!bodyObj.method || bodyObj.method === "GET") && String(bodyObj.path || "").includes("thongbao");
-  if (!(isReadNotice && isMyWeb) && !verifyClient(req, rawBody)) {
+  const isWebLogin = isMyWeb && bodyObj && bodyObj.action === "login";
+  if (!(isReadNotice && isMyWeb) && !isWebLogin && !verifyClient(req, rawBody)) {
       return res.status(403).json({ ok: false, error: "Thiet bi hoac chu ky khong hop le" });
     }
 
