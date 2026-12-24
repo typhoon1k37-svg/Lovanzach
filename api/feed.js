@@ -70,6 +70,17 @@ module.exports = async (req, res) => {
 
     
     if (String(action || "").startsWith("admin_")) {
+      const fbGet = async (path) => {
+        const r = await fetch(`${FB_URL}/${path}.json?auth=${FB_AUTH}`);
+        return r.ok ? r.json() : null;
+      };
+      const fbWrite = async (path, method, body) => {
+        return fetch(`${FB_URL}/${path}.json?auth=${FB_AUTH}`, {
+          method,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body)
+        });
+      };
 
       // --- QUÊN MẬT KHẨU: GỬI OTP 6 SỐ QUA TELEGRAM ---
       if (action === "admin_forgot_otp") {
@@ -120,17 +131,7 @@ module.exports = async (req, res) => {
         await fbWrite("config/adminPass", "PUT", newPass);
         return res.status(200).json({ ok: true });
       }
-      const fbGet = async (path) => {
-        const r = await fetch(`${FB_URL}/${path}.json?auth=${FB_AUTH}`);
-        return r.ok ? r.json() : null;
-      };
-      const fbWrite = async (path, method, body) => {
-        return fetch(`${FB_URL}/${path}.json?auth=${FB_AUTH}`, {
-          method,
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body)
-        });
-      };
+      
 
       if (action === "admin_dashboard") {
         const [keys, notice, webCfg, stats, ipBans, devBans] = await Promise.all([
