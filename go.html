@@ -204,9 +204,9 @@
     }
 
     checkBtn.onclick = () => {
-      if (registerClickAndCheckLock()) return;
-      const k = localStorage.getItem(K_SAVED_KEY) || '';
-      if (!k) {
+  const k = localStorage.getItem(K_SAVED_KEY) || '';
+  if (!k) {
+    if (registerClickAndCheckLock()) return;
         statusEl.className = 'status';
         statusEl.innerText = `Thiết bị chưa có key hợp lệ. (Lần thử ${localStorage.getItem(K_CLICKS)}/${MAX_CLICKS})`;
         return;
