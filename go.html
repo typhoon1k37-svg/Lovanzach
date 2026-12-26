@@ -203,15 +203,47 @@
       statusEl.innerText = 'Thiếu mã link TikTok hoặc link không hợp lệ.';
     }
 
-    // Tự động chuyển TikTok nếu đã có key & không bị khóa
-    if (saved && targetUrl && !updateLockUI()) {
-      localStorage.removeItem(K_CLICKS);
-      statusEl.className = 'status ok';
-      statusEl.innerText = 'Đang mở TikTok Live...';
-      location.replace(targetUrl);
+    async function verifySavedKey(k) {
+      let devId = localStorage.getItem('lz_device_id');
+      if (!devId) {
+        devId = 'web_' + Math.random().toString(36).slice(2, 12);
+        localStorage.setItem('lz_device_id', devId);
+      }
+      const res = await fetch('/api/feed', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'device-id': devId },
+        body: JSON.stringify({ action: 'login', key: k })
+      });
+      return await res.json();
     }
 
-    checkBtn.onclick = () => {
+    // Tự động xác thực hạn key thật rồi mới chuyển TikTok
+    if (saved && targetUrl && !updateLockUI()) {
+      (async () => {
+        statusEl.className = 'status';
+        statusEl.innerText = 'Đang xác thực key...';
+        try {
+          const data = await verifySavedKey(saved);
+          if (!data || !data.ok) {
+            localStorage.removeItem(K_SAVED_KEY);
+            keyInput.value = '';
+            statusEl.className = 'status';
+            statusEl.innerText = (data && data.error) || 'Key đã hết hạn hoặc không hợp lệ!';
+            return;
+          }
+          localStorage.removeItem(K_CLICKS);
+          localStorage.setItem(K_SAVED_KEY, data.key || saved);
+          statusEl.className = 'status ok';
+          statusEl.innerText = 'Đang mở TikTok Live...';
+          location.replace(targetUrl);
+        } catch {
+          statusEl.className = 'status';
+          statusEl.innerText = 'Lỗi kết nối máy chủ kiểm tra key!';
+        }
+      })();
+    }
+
+    checkBtn.onclick = async () => {
   const k = localStorage.getItem(K_SAVED_KEY) || '';
   if (!k) {
     if (registerClickAndCheckLock()) return;
@@ -224,9 +256,26 @@
         statusEl.innerText = 'Link TikTok không hợp lệ!';
         return;
       }
-      statusEl.className = 'status ok';
-      statusEl.innerText = 'Đang mở TikTok Live...';
-      location.replace(targetUrl);
+      statusEl.className = 'status';
+      statusEl.innerText = 'Đang xác thực key...';
+      try {
+        const data = await verifySavedKey(k);
+        if (!data || !data.ok) {
+          localStorage.removeItem(K_SAVED_KEY);
+          keyInput.value = '';
+          statusEl.className = 'status';
+          statusEl.innerText = (data && data.error) || 'Key đã hết hạn hoặc không hợp lệ!';
+          return;
+        }
+        localStorage.removeItem(K_CLICKS);
+        localStorage.setItem(K_SAVED_KEY, data.key || k);
+        statusEl.className = 'status ok';
+        statusEl.innerText = 'Đang mở TikTok Live...';
+        location.replace(targetUrl);
+      } catch {
+        statusEl.className = 'status';
+        statusEl.innerText = 'Lỗi kết nối máy chủ kiểm tra key!';
+      }
     };
 
     activateBtn.onclick = async () => {
