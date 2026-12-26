@@ -203,6 +203,14 @@
       statusEl.innerText = 'Thiếu mã link TikTok hoặc link không hợp lệ.';
     }
 
+    // Tự động chuyển TikTok nếu đã có key & không bị khóa
+    if (saved && targetUrl && !updateLockUI()) {
+      localStorage.removeItem(K_CLICKS);
+      statusEl.className = 'status ok';
+      statusEl.innerText = 'Đang mở TikTok Live...';
+      location.replace(targetUrl);
+    }
+
     checkBtn.onclick = () => {
   const k = localStorage.getItem(K_SAVED_KEY) || '';
   if (!k) {
